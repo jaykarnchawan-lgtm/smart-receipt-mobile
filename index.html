@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <title>Smart Receipt - ระบบตรวจสอบใบเสร็จด้วย AI (Gemini) - V7</title>
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -397,6 +397,16 @@ const firebaseAuthReady = auth.signInAnonymously()
       background: #f8d7da;
       color: #842029;
     }
+    .scan-result-box.error {
+      border-color: #f0c36d;
+      background: #fff8e6;
+      color: #7a4b00;
+    }
+    .scan-result-box.review {
+      border-color: #f0c36d;
+      background: #fff8e6;
+      color: #7a4b00;
+    }
     .scan-result-title {
       font-size: 16px;
       font-weight: 700;
@@ -463,6 +473,7 @@ const firebaseAuthReady = auth.signInAnonymously()
       font-weight: 600;
     }
 
+    .badge-warning { background:#fff3cd; color:#856404; border:1px solid #ffecb5; padding:3px 7px; border-radius:5px; }
     .badge-danger {
       background: #f8d7da;
       color: #842029;
@@ -580,6 +591,90 @@ const firebaseAuthReady = auth.signInAnonymously()
       margin: 15px 0;
     }
 
+    /* Wider, taller reading area for AI inspection details only */
+    #textModal .image-modal-content {
+      width: 96vw;
+      max-width: 1100px;
+      max-height: 96vh;
+      padding: 18px;
+    }
+
+    #textModal .image-modal-content > h3 {
+      color: var(--primary-blue);
+      font-size: 21px;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+
+    #textModal .image-modal-content > h3 {
+      color: var(--primary-blue) !important;
+      font-size: 24px !important;
+      font-weight: 800 !important;
+      margin-bottom: 12px;
+    }
+
+    #textModal .text-box {
+      font-size: 18px !important;
+      line-height: 1.75 !important;
+      padding: 14px !important;
+      max-height: 38vh;
+      min-height: 19vh;
+    }
+
+    #textModal #historyReviewActions {
+      font-size: 16px !important;
+      line-height: 1.55 !important;
+    }
+
+    #textModal #historyReviewActions > div {
+      font-size: 16px !important;
+    }
+
+    #textModal #historyReviewActions button {
+      font-size: 17px !important;
+      font-weight: 800 !important;
+      padding: 12px 14px !important;
+      min-height: 44px;
+    }
+
+    #textModal #historyReviewActions input,
+    #textModal #historyReviewActions select,
+    #textModal #historyReviewActions textarea {
+      font-size: 16px !important;
+      line-height: 1.5 !important;
+      min-height: 42px;
+    }
+
+    @media (max-width: 768px) {
+      #textModal .image-modal-content {
+        width: 97vw;
+        max-height: 96vh;
+        padding: 12px;
+      }
+
+      #textModal .image-modal-content > h3 {
+        font-size: 23px !important;
+      }
+
+      #textModal .text-box {
+        font-size: 17px !important;
+        line-height: 1.7 !important;
+        padding: 12px !important;
+        max-height: 34vh;
+        min-height: 17vh;
+      }
+
+      #textModal #historyReviewActions,
+      #textModal #historyReviewActions > div {
+        font-size: 15px !important;
+      }
+
+      #textModal #historyReviewActions button {
+        font-size: 16px !important;
+        min-height: 44px;
+      }
+    }
+
     @media (max-width: 768px) {
       body {
         padding: 10px;
@@ -633,8 +728,9 @@ const firebaseAuthReady = auth.signInAnonymously()
 
   <div id="textModal" class="modal-backdrop">
     <div class="image-modal-content">
-      <h3 style="margin-top: 0; color: var(--primary-blue);">ผลการวิเคราะห์จาก Gemini AI</h3>
+      <h3 style="margin-top: 0; color: var(--primary-blue);">รายละเอียดผลการตรวจสอบ</h3>
       <div id="extractedTextBox" class="text-box"></div>
+      <div id="historyReviewActions" style="display:none;margin-top:12px;padding:12px;border:1px solid #f0c36d;border-radius:8px;background:#fffbeb;"></div>
       <div style="text-align: right;"><button
           style="background: #6c757d; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer;"
           onclick="closeTextModal()">ปิดหน้าต่าง</button></div>
@@ -648,7 +744,7 @@ const firebaseAuthReady = auth.signInAnonymously()
         <p>ระบบตรวจสอบใบเสร็จอัจฉริยะ (ขับเคลื่อนด้วย Gemini AI Vision)</p>
       </div>
       <div class="api-key-box">
-        <label for="geminiApiKey" style="margin:0; font-size:12px;">Gemini API Key:</label>
+        <label for="geminiApiKey" style="margin:0; font-size:12px;">Gemini API Key (ชั่วคราว):</label>
         <input type="password" id="geminiApiKey" placeholder="วาง API Key ที่นี่..." onchange="saveApiKey()">
       </div>
     </div>
@@ -756,10 +852,21 @@ const firebaseAuthReady = auth.signInAnonymously()
     <div id="upload" class="tab-content">
       <h2 style="font-size: 20px; margin-top: 0;">อัปโหลดบิลหรือใบเสร็จให้ Gemini AI ตรวจสอบ</h2>
       <form id="docForm" onsubmit="handleUpload(event)">
+        <input type="hidden" id="correctionOfRecordId" value="">
+        <div id="correctionModeNotice" style="display:none;margin-bottom:12px;padding:10px;border:1px solid #93c5fd;background:#eff6ff;border-radius:8px;color:#1e40af;font-size:13px;"></div>
         <div class="form-grid">
           <div class="form-group full-width">
-            <label for="docFile">ถ่ายภาพ / แนบไฟล์บิล (รองรับภาพถ่าย, ลายมือ, และ PDF)</label>
-            <input type="file" id="docFile" accept="image/*,.pdf" capture="environment" required>
+            <label for="docFile">แนบไฟล์บิล หรือถ่ายภาพบิลจริง</label>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <input type="file" id="docFile" accept="image/*,.pdf" required onchange="updateSelectedFileControl()" style="flex:1;min-width:220px;">
+              <button type="button" id="openReceiptCameraBtn" class="btn-clear-all" style="background:#0d6efd;color:#fff;padding:10px 14px;white-space:nowrap;" onclick="openReceiptCamera()">📷 ถ่ายภาพบิล</button>
+            </div>
+            <input type="file" id="cameraFile" accept="image/*" capture="environment" aria-label="ถ่ายภาพบิลด้วยกล้อง" style="display:none;" onchange="useCapturedReceiptPhoto()">
+            <small style="display:block;color:var(--text-muted);font-size:13px;margin-top:6px;">เลือก Choose File เพื่อแนบภาพหรือ PDF ที่มีอยู่แล้ว หรือกด “ถ่ายภาพบิล” เพื่อเปิดกล้องและถ่ายบิลใหม่</small>
+            <div id="selectedFileControl" style="display:none; margin-top:8px; padding:8px 10px; border:1px solid #bfdbfe; background:#eff6ff; border-radius:8px; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;" aria-live="polite">
+              <span id="selectedFileName" style="font-size:13px; color:#1e40af; overflow-wrap:anywhere;"></span>
+              <button type="button" id="clearSelectedFileBtn" class="btn-clear-all" style="background:#dc3545; color:#fff;" onclick="clearSelectedReceiptFile()">ยกเลิกไฟล์ที่เลือก</button>
+            </div>
             <small style="color: var(--text-muted); font-size: 13px; display: block; margin-top: 6px;">* AI
               จะอ่านวันที่จากบิลโดยตรง และตรวจสอบชื่อบริษัท ประเภทเอกสาร ทะเบียนรถให้อัตโนมัติ</small>
           </div>
@@ -798,6 +905,14 @@ const firebaseAuthReady = auth.signInAnonymously()
               <div id="scanResultTitle" class="scan-result-title"></div>
               <div id="scanResultReason" class="scan-result-reason"></div>
             </div>
+            <details id="aiExtractedEvidence" style="display:none; margin-top:10px; padding:10px; background:#fff; border:1px solid #d8dee8; border-radius:8px;">
+              <summary style="cursor:pointer; font-weight:600;">ข้อมูลที่ AI อ่านได้และสถานะการเปรียบเทียบ</summary>
+              <div id="aiExtractedFields" style="margin-top:10px; line-height:1.8;"></div>
+            </details>
+            <details id="promptEvidence" style="margin-top:12px; padding:10px; background:#f8f9fa; border:1px solid #dee2e6; border-radius:8px;">
+              <summary style="cursor:pointer; font-weight:600;">หลักฐาน: Prompt ที่ส่งให้ Gemini ในการตรวจครั้งนี้</summary>
+              <pre id="actualPromptText" style="white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.5 monospace; margin-top:10px;"></pre>
+            </details>
           </div>
         </div>
       </form>
@@ -1062,40 +1177,69 @@ const firebaseAuthReady = auth.signInAnonymously()
         "คุณคือ AI ตรวจสอบเอกสารการเงินในมุมมองของ 'ผู้ซื้อหรือลูกค้า'\n" +
         "กฎการตรวจสอบอย่างเข้มงวด:\n" +
         "1. อ่านและดึงวันที่ที่ปรากฏบนบิล (รูปแบบ YYYY-MM-DD หากเป็นไปได้) ส่งกลับมาในฟิลด์ docDate\n" +
-        "2. ตรวจสอบชื่อ 'ผู้ซื้อ/ลูกค้า' ในบิลว่าตรงกับบริษัทลูกค้าของเราคือ '" + targetCompany + "' (หรือเลขผู้เสียภาษี '" + taxId + "') หรือไม่\n" +
+        "2. ตรวจสอบชื่อผู้ซื้อ/ลูกค้าในบิลเทียบกับบริษัทอ้างอิงคือ '" + targetCompany + "' และเลขผู้เสียภาษี '" + taxId + "' โดยอ่านชื่อบริษัทตามที่พิมพ์จริง\n" +
+        "   - แยกชื่อบริษัทตามกฎหมาย (buyerName) ออกจากข้อความสาขา (headOffice) เสมอ ห้ามนำคำว่า 'สำนักงานใหญ่' ไปรวมเป็นส่วนหนึ่งของ buyerName หากพิมพ์แยกเป็นข้อความสาขา\n" +
+        "   - การเปรียบเทียบชื่อบริษัทให้ละเว้นเฉพาะคำระบุสาขา 'สำนักงานใหญ่' และช่องว่าง/เครื่องหมายคั่นเท่านั้น ห้ามละเว้นหรือเปลี่ยนชื่อบริษัท ประเภทนิติบุคคล หรือตัวเลขอื่น\n" +
+        "   - เงื่อนไขบังคับสำหรับเอกสารทุกประเภท ทั้งบิลน้ำมัน ใบเสร็จรับเงิน และใบกำกับภาษี: ต้องพบคำว่า 'สำนักงานใหญ่' ระบุอยู่บนบิลอย่างชัดเจนทุกครั้ง ให้ค้นหาบริเวณข้อมูลผู้ซื้อ/เลขผู้เสียภาษี/สาขา หากไม่พบคำว่า 'สำนักงานใหญ่' ตามตัวอักษร ให้ระบุ headOffice เป็นค่าว่างหรือข้อความที่อ่านได้จริง และถือว่าไม่ผ่าน ห้ามอนุมานว่าเป็นสำนักงานใหญ่จากเลขสาขา หรือเติมคำนี้เอง\n" +
         "3. ตรวจสอบเนื้อหาในบิลเทียบกับประเภทเอกสารที่ผู้ใช้เลือกคือ '" + targetDocType + "':\n" +
-        "   - หากผู้ใช้เลือก 'บิลน้ำมัน': เนื้อหาต้องเป็นการซื้อน้ำมัน และในบิลต้องระบุ 'เลขทะเบียนรถ' ที่ตรงกับ '" + selectedCarPlate + "' เป๊ะๆ (หรือใกล้เคียงที่สื่อถึงคันเดียวกัน) รวมถึงต้องมี 'เลขไมล์' ด้วย ถ้าเลขทะเบียนในบิลไม่ตรงกับ '" + selectedCarPlate + "' หรือไม่มีเลขทะเบียน/เลขไมล์ ให้ถือว่า match เป็น false ทันที\n" +
+        "   - หากผู้ใช้เลือก 'บิลน้ำมัน': ให้ตรวจดูบริเวณหัวบิล/ส่วนรายละเอียดรถ/ข้อความทุกตำแหน่งก่อนสรุปเลขทะเบียน โดยบิลอาจพิมพ์ทะเบียนแยกเป็นหมวดอักษรและตัวเลข เช่น 'รมข 8718' ให้ถอดตามภาพจริงและส่งกลับใน carPlate\n" +
+        "   - เปรียบเทียบทะเบียนที่อ่านได้กับทะเบียนที่ผู้ใช้เลือก '" + selectedCarPlate + "' โดยไม่นับช่องว่างหรือเครื่องหมายคั่น แต่ห้ามเปลี่ยนตัวอักษรหรือตัวเลขเอง หากอ่านได้ชัดและไม่ตรง ให้ระบุว่าเลขทะเบียนไม่ตรง พร้อมแสดงค่าทั้งสอง\n" +
+        "   - หากมองเห็นตำแหน่งทะเบียนแต่ตัวอักษร/ตัวเลขไม่ชัด ให้ระบุ uncertainFields ว่า carPlate และอธิบายว่าอ่านทะเบียนไม่ชัด ห้ามกล่าวว่าไม่มีทะเบียน หากตรวจทั่วทั้งภาพแล้วไม่พบจริง จึงค่อยระบุว่าไม่พบเลขทะเบียน\n" +
+        "   - บิลน้ำมันต้องมีเลขไมล์ด้วย หากไม่พบเลขไมล์จริง ให้ไม่ผ่านและระบุเฉพาะว่าไม่พบเลขไมล์ โดยไม่เหมารวมว่าทะเบียนรถหายไปด้วย\n" +
         "   - หากผู้ใช้เลือก 'ใบเสร็จรับเงิน' หรือ 'ใบกำกับภาษี': เนื้อหาต้องเป็นการซื้อสินค้า/บริการทั่วไป (ไม่ใช่บิลน้ำมันรถ)\n" +
-        "4. ถ้าเงื่อนไขข้อใดข้อหนึ่งไม่ตรง ให้กำหนดค่า 'match' เป็น false ทันที\n" + " - ห้ามคาดเดาหรือแก้ไขตัวเลขหรือตัวอักษรใดๆ บนบิลเองเด็ดขาด ให้อ่านและดึงค่าตามสภาพจริงที่ปรากฏบนภาพเท่านั้น\n" +
+        "4. ถ้าภาพเบลอ ถูกตัด แสงสะท้อน หรืออ่านข้อมูลสำคัญไม่ได้ ให้ readable=false และ match=false ห้ามเดาข้อมูล และห้ามสรุปว่าผ่าน\n" +
+        "5. แยกผล 'ไม่ผ่านเงื่อนไข' ออกจาก 'อ่านเอกสารไม่ได้' โดยระบุใน reason ให้ชัดเจน\n" +
+        "6. ห้ามคาดเดาหรือแก้ไขตัวเลข/ตัวอักษรบนบิล ให้อ่านตามภาพจริงเท่านั้น\n" +
 
-        "5. ตอบกลับในรูปแบบ JSON เท่านั้น โดยมีโครงสร้างดังนี้:\n" +
-        "{\n" +
-        "  \"match\": true หรือ false,\n" +
-        "  \"docDate\": \"วันที่ที่อ่านได้จากบิล (เช่น 2026-05-10 หรือระบุตามบิล)\",\n" +
-        "  \"reason\": \"คำอธิบายสั้นๆ ว่าพบชื่อลูกค้า ประเภทเอกสาร และตรวจสอบเลขทะเบียนรถถูกต้องหรือไม่\",\n" +
-        "  \"extractedText\": \"ข้อความทั้งหมดที่คุณอ่านได้จากบิลนี้\"\n" +
+        "7. ตอบกลับ JSON เท่านั้น: {\n" +
+        "  \"readable\": true/false,\n" +
+        "  \"match\": true/false,\n" +
+        "  \"docDate\": \"วันที่ตามบิล\",\n" +
+        "  \"buyerName\": \"ชื่อผู้ซื้อที่อ่านได้\",\n" +
+        "  \"headOffice\": \"ข้อความสาขาที่อ่านได้จริง เช่น สำนักงานใหญ่ หรือค่าว่าง\",\n" +
+        "  \"taxId\": \"เลขผู้เสียภาษีที่อ่านได้ หรือค่าว่าง\",\n" +
+        "  \"billType\": \"ประเภท/รายการที่อ่านได้\",\n" +
+        "  \"carPlate\": \"ทะเบียนรถที่อ่านได้ หรือค่าว่าง\",\n" +
+        "  \"odometer\": \"เลขไมล์ที่อ่านได้ หรือค่าว่าง\",\n" +
+        "  \"uncertainFields\": [\"ชื่อฟิลด์ที่อ่านไม่ชัด\"],\n" +
+        "  \"reason\": \"เหตุผลโดยละเอียด\",\n" +
+        "  \"extractedText\": \"ข้อความที่อ่านได้จากบิล\"\n" +
         "}";
 
       var imagePart = fileToGenerativePart(file, dataUrl);
+      var promptView = document.getElementById('actualPromptText');
+      if (promptView) promptView.textContent = promptText;
+      var promptEvidence = document.getElementById('promptEvidence');
+      if (promptEvidence) promptEvidence.open = true;
 
-      var listRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + apiKey);
-      if (!listRes.ok) {
-        throw new Error('API Key ไม่ถูกต้อง หรือไม่สามารถเชื่อมต่อกับ Google ได้');
-      }
-      var listData = await listRes.json();
-
+      // ดึงรายชื่อโมเดลเป็นเพียงขั้นตอนช่วยเลือกโมเดล ไม่ควรทำให้การตรวจหยุดทันทีเมื่อ endpoint นี้ขัดข้อง
+      // หากรายการโมเดลดึงไม่ได้ ให้ลองโมเดลสำรองที่ระบุไว้ แล้วให้ผลจาก generateContent เป็นตัวตัดสินจริง
       var availableModels = [];
-      if (listData.models) {
-        listData.models.forEach(function (m) {
-          var name = m.name.replace('models/', '');
-          if (m.supportedGenerationMethods && m.supportedGenerationMethods.includes('generateContent') && name.includes('flash')) {
-            availableModels.push(name);
+      var modelListWarning = '';
+      try {
+        var listRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + apiKey, { signal: AbortSignal.timeout(20000) });
+        if (listRes.ok) {
+          var listData = await listRes.json();
+          if (listData.models) {
+            listData.models.forEach(function (m) {
+              var name = String(m.name || '').replace('models/', '');
+              if (m.supportedGenerationMethods && m.supportedGenerationMethods.includes('generateContent') && /^gemini-.*flash/i.test(name) && !/tts|live|audio/i.test(name)) {
+                availableModels.push(name);
+              }
+            });
           }
-        });
+        } else {
+          var listError = await listRes.json().catch(function () { return null; });
+          var listMessage = listError && listError.error && listError.error.message;
+          modelListWarning = 'ดึงรายชื่อโมเดลไม่สำเร็จ (HTTP ' + listRes.status + ')' + (listMessage ? ': ' + listMessage : '');
+        }
+      } catch (listFetchError) {
+        modelListWarning = 'ดึงรายชื่อโมเดลไม่สำเร็จ: ' + (listFetchError && listFetchError.message ? listFetchError.message : String(listFetchError));
       }
 
       if (availableModels.length === 0) {
-        availableModels = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+        // รายชื่อสำรองใช้เฉพาะเมื่อ list endpoint ใช้งานไม่ได้หรือไม่พบ Flash model
+        availableModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
       }
 
       var response = null;
@@ -1108,6 +1252,7 @@ const firebaseAuthReady = auth.signInAnonymously()
         try {
           response = await fetch(apiUrl, {
             method: 'POST',
+            signal: AbortSignal.timeout(90000),
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               contents: [{
@@ -1132,43 +1277,57 @@ const firebaseAuthReady = auth.signInAnonymously()
       }
 
       if (!response || !response.ok) {
-        throw new Error(lastError || 'ไม่สามารถประมวลผลผ่านโมเดลใดๆ ได้ในขณะนี้');
+        var generationError = lastError || 'ไม่สามารถประมวลผลผ่านโมเดลใดๆ ได้ในขณะนี้';
+        if (modelListWarning) generationError += ' | ' + modelListWarning;
+        throw new Error(generationError);
       }
 
       var resultData = await response.json();
-
-
-
-
-      var rawText = resultData.candidates[0].content.parts[0].text;
-
-      var cleanedText = rawText.replace(/[\u0000-\u001F]+/g, "");
+      var rawText = resultData && resultData.candidates && resultData.candidates[0] &&
+        resultData.candidates[0].content && resultData.candidates[0].content.parts &&
+        resultData.candidates[0].content.parts[0] && resultData.candidates[0].content.parts[0].text;
+      if (!rawText) {
+        var blockReason = resultData && resultData.promptFeedback && resultData.promptFeedback.blockReason;
+        throw new Error(blockReason ? 'ระบบ AI ปฏิเสธคำขอ (' + blockReason + ')' : 'AI ไม่ส่งผลลัพธ์ที่อ่านได้ กรุณาลองใหม่');
+      }
+      var cleanedText = rawText.replace(/[\u0000-\u001F]+/g, '').trim();
       var jsonParsed;
-      try {
-        jsonParsed = JSON.parse(cleanedText);
-      } catch (e) {
+      try { jsonParsed = JSON.parse(cleanedText); }
+      catch (parseError) {
         var firstOpen = rawText.indexOf('{');
         var lastClose = rawText.lastIndexOf('}');
-        if (firstOpen !== -1 && lastClose !== -1) {
-          var subJson = rawText.substring(firstOpen, lastClose + 1);
-
-          // นำชุดนี้มาวางต่อท้ายทันที และเปลี่ยนเป็น jsonParsed
-          jsonParsed = JSON.parse(subJson);
-
-          let selectedCompanyName = document.getElementById('companyName').value;
-          let suppliers = JSON.parse(localStorage.getItem('suppliers') || '[]');
-          let matchedSupplier = suppliers.find(function (s) { return s.name === selectedCompanyName; });
-          let correctTaxId = matchedSupplier ? matchedSupplier.taxId : '';
-
-          if (correctTaxId && jsonParsed && jsonParsed.taxId && jsonParsed.taxId !== correctTaxId) {
-            document.getElementById('failModalText').innerText = "เลขประจำตัวผู้เสียภาษีไม่ถูกต้อง: " + jsonParsed.taxId;
-            document.getElementById('failModal').style.display = 'block';
-            return;
-          }
-
+        if (firstOpen < 0 || lastClose <= firstOpen) throw new Error('รูปแบบคำตอบจาก AI ไม่ถูกต้อง กรุณาตรวจซ้ำ');
+        try { jsonParsed = JSON.parse(rawText.substring(firstOpen, lastClose + 1)); }
+        catch (e) { throw new Error('AI ส่งข้อมูลไม่ครบรูปแบบ กรุณาลองตรวจใหม่'); }
+      }
+      if (!jsonParsed || typeof jsonParsed.match !== 'boolean') throw new Error('AI ไม่ได้ส่งสถานะผลตรวจที่ชัดเจน');
+      // ป้องกันการแสดงผลผ่าน เมื่อ AI ระบุว่าอ่านข้อมูลสำคัญไม่ได้
+      if (jsonParsed.readable === false || (Array.isArray(jsonParsed.uncertainFields) && jsonParsed.uncertainFields.length)) {
+        jsonParsed.match = false;
+        jsonParsed.reason = (jsonParsed.reason || '') + ' | ต้องให้ผู้ใช้ตรวจภาพ/ข้อมูลที่อ่านไม่ชัดก่อนสรุปผล';
+      }
+      // เงื่อนไขบังคับ: เอกสารทุกประเภทต้องมีคำว่า "สำนักงานใหญ่" ปรากฏบนบิลจริง
+      jsonParsed.headOffice = String(jsonParsed.headOffice || '').trim();
+      if (!jsonParsed.headOffice.includes('สำนักงานใหญ่')) {
+        jsonParsed.match = false;
+        jsonParsed.reason = (jsonParsed.reason || '') + ' | ไม่พบคำว่า สำนักงานใหญ่ บนเอกสาร ต้องไม่ผ่านและให้ผู้ตรวจยืนยัน';
+      }
+      if (targetDocType === 'บิลน้ำมัน') {
+        var normalizePlateForCheck = function(value) {
+          return String(value || '').normalize('NFC').toLowerCase().replace(/[\s\u200b\-–—.,/]+/g, '').trim();
+        };
+        if (!String(jsonParsed.carPlate || '').trim()) {
+          jsonParsed.match = false;
+          jsonParsed.reason = (jsonParsed.reason || '') + ' | AI อ่านทะเบียนรถไม่พบ ต้องให้ผู้ตรวจตรวจภาพ';
+        } else if (normalizePlateForCheck(jsonParsed.carPlate) !== normalizePlateForCheck(selectedCarPlate)) {
+          jsonParsed.match = false;
+          jsonParsed.reason = (jsonParsed.reason || '') + ' | ทะเบียนรถที่ AI อ่านได้ (' + jsonParsed.carPlate + ') ไม่ตรงกับทะเบียนที่เลือก (' + selectedCarPlate + ') ต้องให้ผู้ตรวจยืนยัน';
         }
-
-} 
+        if (!String(jsonParsed.odometer || '').trim()) {
+          jsonParsed.match = false;
+          jsonParsed.reason = (jsonParsed.reason || '') + ' | ไม่พบเลขไมล์ในบิลน้ำมัน ต้องไม่ผ่าน';
+        }
+      }
 
         // ส่งผล JSON จาก Gemini กลับไปให้ขั้นตอนบันทึกประวัติและแสดงผล
         return jsonParsed;
@@ -1553,6 +1712,13 @@ async function loadVehicles() {
           return deleteRecord(id);
         }
 
+        // ใช้ data-id แทนการฝัง ID ลงใน inline JavaScript เพื่อป้องกัน quote ทำให้ปุ่มกดไม่ทำงาน
+        function viewExtractedTextByRow(btn) {
+          var id = btn.getAttribute('data-id') || '';
+          return viewExtractedText(id);
+        }
+        window.viewExtractedTextByRow = viewExtractedTextByRow;
+
         async function viewReceiptFile(id, fileName, fileType) {
           try {
             var history = window.smartReceiptHistoryCache || [];
@@ -1693,16 +1859,335 @@ async function loadVehicles() {
         function viewExtractedText(id) {
           var history = window.smartReceiptHistoryCache || [];
           var rec = history.filter(function (i) { return String(i.id) === String(id); })[0];
-          var text = rec && rec.extractedText ? rec.extractedText : '';
-          var reason = rec && rec.reason ? rec.reason : '';
-          var status = rec && rec.status ? rec.status : '';
-          var message = status + (status && (reason || text) ? '\n\n' : '') +
-            (reason ? 'เหตุผล/คำอธิบาย:\n' + reason + '\n\n' : '') +
-            (text ? 'ข้อความที่ AI อ่านได้:\n' + text : '(ไม่มีข้อมูลรายละเอียด)');
-          document.getElementById('extractedTextBox').innerText = message;
-          document.getElementById('textModal').style.display = 'flex';
+          if (!rec) {
+            alert('ไม่พบข้อมูลประวัติรายการนี้ กรุณาโหลดประวัติใหม่');
+            return;
+          }
+          var text = rec.extractedText || '';
+          var reason = rec.reason || '';
+          var status = rec.status || '';
+          var reviewStatus = rec.humanReviewStatus || 'ยังไม่มีข้อมูลการยืนยัน';
+          var aiPlate = rec.aiCarPlate || 'ไม่พบ/ไม่ได้ส่งค่า';
+          var selectedPlate = rec.carPlate || 'ไม่ระบุ';
+          var reviewedPlate = rec.humanReviewedCarPlate || 'ยังไม่มีการยืนยัน';
+          var reviewedAt = rec.humanReviewedAt ? new Date(Number(rec.humanReviewedAt)).toLocaleString('th-TH') : '—';
+          var reviewDecision = rec.humanReviewDecision || 'ยังไม่มีผลการรับทราบ';
+          var reviewRoundCount = Array.isArray(rec.humanReviewRounds) ? rec.humanReviewRounds.length : 0;
+          var message = 'ผลการตรวจจาก AI\n' +
+            'สถานะ: ' + status + '\n' +
+            'ทะเบียนที่ AI อ่านได้: ' + aiPlate + '\n' +
+            'ทะเบียนที่เลือกในระบบ: ' + selectedPlate + '\n\n' +
+            'ผลการยืนยันจากผู้ตรวจ\n' +
+            'สถานะ: ' + reviewStatus + '\n' +
+            'ทะเบียนที่ผู้ตรวจยืนยัน: ' + reviewedPlate + '\n' +
+            'ผลการตรวจทาน: ' + reviewDecision + '\n' +
+            'จำนวนรอบที่รับทราบ: ' + reviewRoundCount + '\n' +
+            'เวลาที่ยืนยัน: ' + reviewedAt + '\n\n' +
+            'หมายเหตุ: ผลตรวจจาก AI และผลการยืนยันจากผู้ตรวจเป็นคนละขั้นตอนกัน การที่ AI แสดงว่าผ่าน ไม่ได้หมายความว่าผู้ตรวจยืนยันแล้ว\n\n' +
+            (reason ? 'เหตุผล/คำอธิบายจาก AI:\n' + reason + '\n\n' : '') +
+            (text ? 'ข้อความที่ AI อ่านได้:\n' + text : '(ไม่มีข้อความที่ AI อ่านได้)');
+          var box = document.getElementById('extractedTextBox');
+          var modal = document.getElementById('textModal');
+          if (!box || !modal) {
+            alert('ไม่พบหน้าต่างแสดงรายละเอียด AI ในหน้านี้');
+            return;
+          }
+          box.innerText = message;
+          var reviewActions = document.getElementById('historyReviewActions');
+          if (reviewActions) {
+            reviewActions.innerHTML = '';
+            reviewActions.style.display = 'block';
+
+            var decisionHeading = document.createElement('div');
+            decisionHeading.style.cssText = 'font-weight:700;margin-bottom:7px;';
+            decisionHeading.textContent = 'ขั้นตอนที่ 1: บันทึกผลตรวจทาน (ต้องทำทุกครั้ง)';
+            var decisionHint = document.createElement('div');
+            decisionHint.style.cssText = 'font-size:13px;margin-bottom:8px;';
+            decisionHint.textContent = 'โปรดเลือกผลหลังเทียบ AI กับบิลจริง แล้วบันทึกรายละเอียด ขั้นตอนนี้ใช้บันทึกความเห็นของผู้ตรวจ ไม่เปลี่ยนผลผ่าน/ไม่ผ่านของ AI';
+
+            var decisionSelect = document.createElement('select');
+            decisionSelect.style.cssText = 'width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:6px;margin:5px 0;';
+            [
+              ['', '-- เลือกผลการตรวจทาน --'],
+              ['AI อ่านข้อมูลผิด (เอกสารจริงถูกต้องในประเด็นนี้)', 'AI อ่านข้อมูลผิด แต่เอกสารจริงถูกต้องในประเด็นนี้'],
+              ['AI ตรวจสอบถูกต้อง — เอกสารฉบับจริงถูกต้องในประเด็นที่ตรวจ', 'AI ตรวจสอบถูกต้อง — เอกสารฉบับจริงถูกต้องในประเด็นที่ตรวจ'],
+              ['เอกสารมีข้อบกพร่องจริง — ต้องส่งกลับแก้ไข', 'เอกสารมีข้อบกพร่องจริง — ต้องส่งกลับแก้ไข'],
+              ['ยังสรุปไม่ได้ — ต้องตรวจเพิ่มเติม', 'ยังสรุปไม่ได้ — ต้องตรวจเพิ่มเติม']
+            ].forEach(function(option) {
+              var opt = document.createElement('option');
+              opt.value = option[0];
+              opt.textContent = option[1];
+              decisionSelect.appendChild(opt);
+            });
+            if (rec.humanReviewDecision) decisionSelect.value = rec.humanReviewDecision;
+
+            var decisionNote = document.createElement('textarea');
+            decisionNote.rows = 3;
+            decisionNote.maxLength = 1000;
+            decisionNote.placeholder = 'บันทึกรายละเอียด เช่น AI อ่านทะเบียน ฒ เป็น ฌ หรือบิลไม่มีเลขไมล์';
+            decisionNote.value = rec.humanReviewNote || '';
+            decisionNote.style.cssText = 'width:100%;box-sizing:border-box;padding:9px;border:1px solid #cbd5e1;border-radius:6px;margin:5px 0;';
+
+            var decisionButton = document.createElement('button');
+            decisionButton.type = 'button';
+            decisionButton.className = 'btn-primary';
+            decisionButton.textContent = 'บันทึกการรับทราบผลรอบนี้';
+            var decisionFeedback = document.createElement('div');
+            decisionFeedback.style.cssText = 'font-size:12px;margin-top:7px;';
+
+            // หากรายการนี้เคยบันทึกการรับทราบแล้ว ให้คงสถานะปุ่มสีเทาหลังเปิดใหม่/รีเฟรช
+            var hasAcknowledged = (Array.isArray(rec.humanReviewRounds) && rec.humanReviewRounds.length > 0) ||
+              rec.humanReviewStatus === 'รับทราบผลรอบนี้แล้ว';
+            function setAcknowledgedButtonState() {
+              decisionButton.disabled = true;
+              decisionButton.textContent = 'บันทึกแล้ว';
+              decisionButton.style.background = '#6b7280';
+              decisionButton.style.color = '#ffffff';
+              decisionButton.style.cursor = 'not-allowed';
+              decisionButton.style.opacity = '1';
+              decisionFeedback.textContent = 'บันทึกผลรับทราบแล้ว — ไม่ต้องกดซ้ำ';
+              decisionFeedback.style.color = '#166534';
+            }
+            if (hasAcknowledged) setAcknowledgedButtonState();
+
+            var roundsBox = document.createElement('div');
+            roundsBox.style.cssText = 'margin-top:10px;padding-top:8px;border-top:1px solid #ead9ad;font-size:12px;';
+            var rounds = Array.isArray(rec.humanReviewRounds) ? rec.humanReviewRounds : [];
+            roundsBox.innerHTML = '<strong>ประวัติการรับทราบ (' + rounds.length + ' รอบ)</strong>';
+            if (rounds.length) {
+              rounds.forEach(function(round, index) {
+                var row = document.createElement('div');
+                row.style.cssText = 'padding:6px 0;border-bottom:1px solid #f1e6cc;';
+                var when = round.reviewedAt ? new Date(Number(round.reviewedAt)).toLocaleString('th-TH') : 'ไม่ระบุเวลา';
+                row.textContent = (index + 1) + '. ' + (round.decision || 'ไม่ระบุผล') + ' — ' + when + (round.note ? ' | ' + round.note : '');
+                roundsBox.appendChild(row);
+              });
+            } else {
+              var none = document.createElement('div');
+              none.textContent = 'ยังไม่มีประวัติการรับทราบ';
+              roundsBox.appendChild(none);
+            }
+
+            decisionButton.addEventListener('click', async function() {
+              var decision = decisionSelect.value;
+              var note = decisionNote.value.trim();
+              if (!decision) { decisionFeedback.textContent = 'กรุณาเลือกผลการตรวจทาน'; return; }
+              if (!note) { decisionFeedback.textContent = 'กรุณาบันทึกรายละเอียดประกอบการตรวจทาน'; return; }
+              decisionButton.disabled = true;
+              decisionFeedback.textContent = 'กำลังบันทึกผลการรับทราบ...';
+              var reviewedAtNow = Date.now();
+              var nextRounds = (Array.isArray(rec.humanReviewRounds) ? rec.humanReviewRounds.slice() : []);
+              nextRounds.push({ decision: decision, note: note, reviewedAt: reviewedAtNow, aiStatusAtReview: status });
+              try {
+                await db.collection('smartReceiptHistory').doc(String(rec.id)).update({
+                  humanReviewDecision: decision,
+                  humanReviewStatus: 'รับทราบผลรอบนี้แล้ว',
+                  humanReviewNote: note,
+                  humanReviewedAt: reviewedAtNow,
+                  humanReviewRounds: nextRounds
+                });
+                rec.humanReviewDecision = decision;
+                rec.humanReviewStatus = 'รับทราบผลรอบนี้แล้ว';
+                rec.humanReviewNote = note;
+                rec.humanReviewedAt = reviewedAtNow;
+                rec.humanReviewRounds = nextRounds;
+                decisionFeedback.textContent = 'บันทึกผลรับทราบแล้ว — ผล AI และสถานะเอกสารเดิมไม่ถูกเปลี่ยน';
+                decisionFeedback.style.color = '#166534';
+                setAcknowledgedButtonState();
+                if (decision === 'เอกสารมีข้อบกพร่องจริง — ต้องส่งกลับแก้ไข') addCorrectionResubmitButton();
+                roundsBox.innerHTML = '<strong>ประวัติการรับทราบ (' + nextRounds.length + ' รอบ)</strong>';
+                nextRounds.forEach(function(round, index) {
+                  var row = document.createElement('div');
+                  row.style.cssText = 'padding:6px 0;border-bottom:1px solid #f1e6cc;';
+                  row.textContent = (index + 1) + '. ' + round.decision + ' — ' + new Date(Number(round.reviewedAt)).toLocaleString('th-TH') + ' | ' + round.note;
+                  roundsBox.appendChild(row);
+                });
+                if (typeof loadHistory === 'function') await loadHistory();
+                // อัปเดตข้อความสรุปด้านบนทันที เพื่อให้จำนวนรอบ/สถานะตรงกับประวัติด้านล่าง
+                // โดยอ่านข้อมูลล่าสุดจาก cache หลังบันทึกสำเร็จ
+                viewExtractedText(rec.id);
+              } catch (err) {
+                decisionFeedback.textContent = 'บันทึกไม่สำเร็จ: ' + (err.message || String(err));
+                decisionFeedback.style.color = '#b91c1c';
+                decisionButton.disabled = false;
+                decisionButton.textContent = 'บันทึกการรับทราบผลรอบนี้';
+                decisionButton.style.background = '';
+                decisionButton.style.color = '';
+                decisionButton.style.cursor = '';
+                decisionButton.style.opacity = '';
+              }
+            });
+
+            reviewActions.appendChild(decisionHeading);
+            reviewActions.appendChild(decisionHint);
+            reviewActions.appendChild(decisionSelect);
+            reviewActions.appendChild(decisionNote);
+            reviewActions.appendChild(decisionButton);
+            reviewActions.appendChild(decisionFeedback);
+            reviewActions.appendChild(roundsBox);
+
+            function addCorrectionResubmitButton() {
+              if (reviewActions.querySelector('[data-correction-resubmit]')) return;
+              var correctionButton = document.createElement('button');
+              correctionButton.type = 'button';
+              correctionButton.className = 'btn-primary';
+              correctionButton.setAttribute('data-correction-resubmit', '1');
+              correctionButton.style.cssText = 'margin-top:10px;background:#1d4ed8;';
+              correctionButton.textContent = 'พนักงานแก้ไขแล้ว — ส่งเอกสารฉบับใหม่ตรวจอีกครั้ง';
+              correctionButton.addEventListener('click', function() {
+                var parentField = document.getElementById('correctionOfRecordId');
+                var notice = document.getElementById('correctionModeNotice');
+                if (parentField) parentField.value = String(rec.id);
+                if (notice) {
+                  notice.style.display = 'block';
+                  notice.textContent = 'กำลังส่งเอกสารฉบับแก้ไขแทนรายการเดิม: ' + (rec.fileName || rec.id) + ' — เมื่อส่งตรวจสำเร็จ ระบบจะเชื่อมประวัติทั้งสองฉบับเข้าด้วยกัน';
+                }
+                var typeField = document.getElementById('documentType');
+                var companyField = document.getElementById('companyName');
+                var plateField = document.getElementById('carPlate');
+                if (typeField && rec.docType) typeField.value = rec.docType;
+                if (companyField && rec.companyName) companyField.value = rec.companyName;
+                if (plateField && rec.carPlate && rec.carPlate !== '-') plateField.value = rec.carPlate;
+                closeTextModal();
+                switchTab('upload', document.getElementById('btn-upload'));
+                var fileField = document.getElementById('docFile');
+                if (fileField) fileField.focus();
+              });
+              reviewActions.appendChild(correctionButton);
+            }
+            if (rec.humanReviewDecision === 'เอกสารมีข้อบกพร่องจริง — ต้องส่งกลับแก้ไข') addCorrectionResubmitButton();
+
+            // คงเครื่องมือยืนยันทะเบียนเดิมไว้เป็นข้อมูลประกอบเฉพาะบิลน้ำมัน
+            if (rec.docType === 'บิลน้ำมัน' && !rec.humanReviewedCarPlate) {
+              var plateHeading = document.createElement('div');
+              plateHeading.style.cssText = 'font-weight:700;margin-top:12px;padding-top:10px;border-top:1px dashed #d6bd83;';
+              plateHeading.textContent = 'ขั้นตอนที่ 2: บันทึกทะเบียนรถที่ผู้ตรวจยืนยัน (ทำเฉพาะเมื่อจำเป็น)';
+              var plateHint = document.createElement('div');
+              plateHint.style.cssText = 'font-size:12px;margin:4px 0;';
+              plateHint.textContent = 'ใช้เฉพาะบิลน้ำมัน เมื่อตรวจเทียบทะเบียนบนบิลจริงแล้วและต้องการบันทึกทะเบียนที่ยืนยัน — AI อ่านได้: ' + aiPlate + ' | ทะเบียนที่เลือก: ' + selectedPlate + '. หากไม่ต้องแก้ไข/ยืนยันทะเบียนแยก ไม่จำเป็นต้องกดส่วนนี้';
+              var plateInput = document.createElement('input');
+              plateInput.type = 'text';
+              plateInput.maxLength = 30;
+              plateInput.value = rec.carPlate || '';
+              plateInput.placeholder = 'กรอกทะเบียนที่ตรวจสอบกับบิลจริงแล้ว (ถ้าจำเป็น)';
+              plateInput.style.cssText = 'width:100%;box-sizing:border-box;padding:9px;border:1px solid #cbd5e1;border-radius:6px;margin:5px 0;';
+              var plateButton = document.createElement('button');
+              plateButton.type = 'button';
+              plateButton.className = 'btn-primary';
+              plateButton.textContent = 'บันทึกทะเบียนที่ผู้ตรวจยืนยัน';
+              var plateFeedback = document.createElement('div');
+              plateFeedback.style.cssText = 'font-size:12px;margin-top:5px;';
+              plateButton.addEventListener('click', async function() {
+                var plate = plateInput.value.trim();
+                if (!plate) { plateFeedback.textContent = 'กรุณากรอกทะเบียนที่ตรวจยืนยัน'; return; }
+                plateButton.disabled = true;
+                try {
+                  var plateTime = Date.now();
+                  await db.collection('smartReceiptHistory').doc(String(rec.id)).update({
+                    humanReviewedCarPlate: plate,
+                    humanPlateConfirmedAt: plateTime
+                  });
+                  rec.humanReviewedCarPlate = plate;
+                  rec.humanPlateConfirmedAt = plateTime;
+                  plateFeedback.textContent = 'บันทึกทะเบียนที่ผู้ตรวจยืนยันแล้ว';
+                  plateFeedback.style.color = '#166534';
+                  plateButton.textContent = 'บันทึกแล้ว';
+                } catch (err) {
+                  plateFeedback.textContent = 'บันทึกไม่สำเร็จ: ' + (err.message || String(err));
+                  plateFeedback.style.color = '#b91c1c';
+                  plateButton.disabled = false;
+                }
+              });
+              reviewActions.appendChild(plateHeading);
+              reviewActions.appendChild(plateHint);
+              reviewActions.appendChild(plateInput);
+              reviewActions.appendChild(plateButton);
+              reviewActions.appendChild(plateFeedback);
+            }
+          }
+          modal.style.display = 'flex';
         }
+        window.viewExtractedText = viewExtractedText;
         function closeTextModal() { document.getElementById('textModal').style.display = 'none'; }
+
+        // แสดงชื่อไฟล์ที่เลือกและเปิดปุ่มยกเลิก โดยไม่แตะต้องประวัติหรือโหมดส่งเอกสารแก้ไข
+        function updateSelectedFileControl() {
+          var fileInput = document.getElementById('docFile');
+          var control = document.getElementById('selectedFileControl');
+          var name = document.getElementById('selectedFileName');
+          if (!fileInput || !control || !name) return;
+          var hasFile = !!(fileInput.files && fileInput.files.length);
+          control.style.display = hasFile ? 'flex' : 'none';
+          name.textContent = hasFile ? 'ไฟล์ที่เลือก: ' + fileInput.files[0].name : '';
+        }
+
+        // เปิดกล้องสำหรับถ่ายบิลจริงแยกจากปุ่มเลือกไฟล์
+        function openReceiptCamera() {
+          var cameraInput = document.getElementById('cameraFile');
+          if (!cameraInput) return;
+          cameraInput.value = '';
+          cameraInput.click();
+        }
+
+        // นำภาพที่ถ่ายจากกล้องมาใส่ในช่องไฟล์หลัก เพื่อให้ขั้นตอนตรวจ AI ใช้ระบบเดิมได้
+        function useCapturedReceiptPhoto() {
+          var cameraInput = document.getElementById('cameraFile');
+          var fileInput = document.getElementById('docFile');
+          if (!cameraInput || !fileInput || !cameraInput.files || !cameraInput.files.length) return;
+          var photo = cameraInput.files[0];
+          try {
+            var transfer = new DataTransfer();
+            transfer.items.add(photo);
+            fileInput.files = transfer.files;
+            updateSelectedFileControl();
+          } catch (err) {
+            alert('เบราว์เซอร์ไม่รองรับการส่งภาพจากกล้อง กรุณาใช้ปุ่ม Choose File เพื่อเลือกภาพที่ถ่ายไว้แทน');
+          }
+          cameraInput.value = '';
+        }
+
+        // เริ่มส่งเอกสารฉบับแก้ไขจากรายการประวัติโดยตรง เพื่อผูกกับบิลต้นฉบับอย่างถูกต้อง
+        function startCorrectionUploadByRow(button) {
+          var recordId = button && button.getAttribute('data-id');
+          var history = window.smartReceiptHistoryCache || [];
+          var rec = history.find(function(item) { return String(item.id) === String(recordId); });
+          if (!rec) {
+            alert('ไม่พบรายการบิลต้นฉบับ กรุณาโหลดประวัติใหม่แล้วลองอีกครั้ง');
+            return;
+          }
+          var parentField = document.getElementById('correctionOfRecordId');
+          var notice = document.getElementById('correctionModeNotice');
+          var typeField = document.getElementById('documentType');
+          var companyField = document.getElementById('companyName');
+          var plateField = document.getElementById('carPlate');
+          var fileField = document.getElementById('docFile');
+          if (parentField) parentField.value = String(rec.id);
+          if (notice) {
+            notice.style.display = 'block';
+            notice.textContent = 'โหมดส่งเอกสารฉบับแก้ไขของบิล: ' + (rec.fileName || rec.id) + ' — ระบบจะเชื่อมประวัติฉบับใหม่นี้กับบิลต้นฉบับ';
+          }
+          if (typeField && rec.docType) typeField.value = rec.docType;
+          if (companyField && rec.companyName) companyField.value = rec.companyName;
+          if (plateField) plateField.value = (rec.carPlate && rec.carPlate !== '-') ? rec.carPlate : '';
+          if (fileField) fileField.value = '';
+          var cameraField = document.getElementById('cameraFile');
+          if (cameraField) cameraField.value = '';
+          updateSelectedFileControl();
+          switchTab('upload', document.getElementById('btn-upload'));
+          if (fileField) fileField.focus();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ยกเลิกเฉพาะไฟล์ที่แนบค้างอยู่ ยังไม่ส่ง AI; คงข้อมูลบริษัท/รถและรหัสบิลต้นฉบับไว้
+        function clearSelectedReceiptFile() {
+          var fileInput = document.getElementById('docFile');
+          if (!fileInput) return;
+          fileInput.value = '';
+          var cameraInput = document.getElementById('cameraFile');
+          if (cameraInput) cameraInput.value = '';
+          updateSelectedFileControl();
+          fileInput.focus();
+        }
 
         async function handleUpload(e) {
           e.preventDefault();
@@ -1713,6 +2198,7 @@ async function loadVehicles() {
           var docType = document.getElementById('documentType').value;
           var selectedCompany = document.getElementById('companyName').value;
           var carPlate = document.getElementById('carPlate').value;
+          var correctionOfRecordId = document.getElementById('correctionOfRecordId') ? document.getElementById('correctionOfRecordId').value : '';
 
           if (docType === 'บิลน้ำมัน' && !carPlate) {
             alert('กรุณาเลือกเลขทะเบียนรถให้ถูกต้องสำหรับบิลน้ำมัน');
@@ -1724,7 +2210,19 @@ async function loadVehicles() {
           scanBtn.disabled = true;
           scanBtn.innerText = 'กำลังให้ Gemini AI ตรวจสอบ...';
           var statusBox = document.getElementById('ocrStatus');
+          var scanResultBox = document.getElementById('scanResultBox');
+          var scanResultTitle = document.getElementById('scanResultTitle');
+          var scanResultReason = document.getElementById('scanResultReason');
+          var oldExtractedPanel = document.getElementById('aiExtractedEvidence');
+          var oldExtractedFields = document.getElementById('aiExtractedFields');
+          // ล้างผลจากรอบก่อนทันที เพื่อไม่ให้ผลเก่าถูกเข้าใจว่าเป็นผลของไฟล์ที่กำลังตรวจ
+          if (scanResultBox) { scanResultBox.style.display = 'none'; scanResultBox.className = 'scan-result-box'; }
+          if (scanResultTitle) scanResultTitle.innerText = '';
+          if (scanResultReason) scanResultReason.innerText = '';
+          if (oldExtractedPanel) oldExtractedPanel.style.display = 'none';
+          if (oldExtractedFields) oldExtractedFields.innerHTML = '';
           statusBox.style.display = 'block';
+          document.getElementById('ocrStatusText').innerText = 'กำลังวิเคราะห์ภาพและตรวจสอบเงื่อนไข...';
 
             try {
     // รอ Firebase Anonymous Login ให้เสร็จก่อนใช้งาน Firestore ทุกครั้ง
@@ -1757,7 +2255,6 @@ async function loadVehicles() {
         return;
     }
 
-    var dataUrl = await readFileAsDataUrl(file);
             var dataUrl = await readFileAsDataUrl(file);
             var aiResult = await analyzeReceiptWithGemini(file, dataUrl, supplier.name, supplier.taxId, docType, carPlate);
 
@@ -1780,9 +2277,149 @@ async function loadVehicles() {
             var scanResultTitle = document.getElementById('scanResultTitle');
             var scanResultReason = document.getElementById('scanResultReason');
             var isPassResult = !!(aiResult && aiResult.match);
+            // AI ตอบกลับสำเร็จแต่ระบุว่าอ่านไม่ชัด/มีฟิลด์ไม่แน่นอน ให้รอผู้ตรวจแทนการนับเป็นบิลไม่ผ่าน
+            var isReviewResult = !!(aiResult && (aiResult.readable === false || (Array.isArray(aiResult.uncertainFields) && aiResult.uncertainFields.length > 0)));
+            if (isReviewResult) isPassResult = false;
+            // แสดงค่าที่ AI อ่านได้แยกจากผลเปรียบเทียบ เพื่อให้ผู้ใช้ตรวจทานได้
+            var extractedPanel = document.getElementById('aiExtractedEvidence');
+            var extractedFields = document.getElementById('aiExtractedFields');
+            if (extractedPanel && extractedFields) {
+              var safeValue = function(value) {
+                return String(value === undefined || value === null || value === '' ? 'ไม่พบ/ไม่ได้ส่งค่า' : value)
+                  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+              };
+              var uncertain = Array.isArray(aiResult.uncertainFields) ? aiResult.uncertainFields : [];
+              var fieldRows = [
+                ['ชื่อผู้ซื้อที่ AI อ่านได้', aiResult.buyerName],
+                ['ข้อความสาขาที่ AI อ่านได้', aiResult.headOffice],
+                ['เลขผู้เสียภาษีที่ AI อ่านได้', aiResult.taxId],
+                ['ทะเบียนรถที่ AI อ่านได้', aiResult.carPlate],
+                ['เลขไมล์ที่ AI อ่านได้', aiResult.odometer],
+                ['วันที่ในบิล', aiResult.docDate],
+                ['ข้อมูลที่อ่านไม่ชัด', uncertain.length ? uncertain.join(', ') : 'ไม่ระบุ']
+              ];
+              extractedFields.innerHTML = fieldRows.map(function(row) {
+                return '<div><strong>' + safeValue(row[0]) + ':</strong> ' + safeValue(row[1]) + '</div>';
+              }).join('');
+
+              // เปรียบเทียบข้อมูลที่ AI อ่านได้กับข้อมูลที่ผู้ใช้เลือก โดยไม่แก้ไขผลตรวจอัตโนมัติ
+              var normalizeCompareText = function(value) {
+                return String(value || '').normalize('NFC').toLowerCase().replace(/[\s\u200b\-–—.,/]+/g, '').trim();
+              };
+              var normalizeCompareDigits = function(value) {
+                return String(value || '').replace(/[^0-9]/g, '');
+              };
+              // เปรียบเทียบชื่อบริษัทโดยแยกคำระบุสาขา "สำนักงานใหญ่" ออกจากชื่อบริษัท
+              // แต่ยังคงตรวจคำดังกล่าวเป็นเงื่อนไขบังคับแยกต่างหากด้านล่าง
+              var normalizeCompanyName = function(value) {
+                return String(value || '').normalize('NFC').toLowerCase()
+                  .replace(/สำนักงานใหญ่/g, '')
+                  .replace(/[\s\u200b\-–—.,/()（）]+/g, '').trim();
+              };
+              var compareCompanyNameStatus = function(aiValue, expectedValue) {
+                if (!String(aiValue || '').trim()) return 'อ่านไม่พบ';
+                if (!String(expectedValue || '').trim()) return 'ไม่มีข้อมูลอ้างอิง';
+                return normalizeCompanyName(aiValue) === normalizeCompanyName(expectedValue) ? 'ตรงกัน' : 'ไม่ตรงกัน';
+              };
+              var compareStatus = function(aiValue, expectedValue, mode) {
+                if (!String(aiValue || '').trim()) return 'อ่านไม่พบ';
+                if (!String(expectedValue || '').trim()) return 'ไม่มีข้อมูลอ้างอิง';
+                var a = mode === 'digits' ? normalizeCompareDigits(aiValue) : normalizeCompareText(aiValue);
+                var b = mode === 'digits' ? normalizeCompareDigits(expectedValue) : normalizeCompareText(expectedValue);
+                return a && b && a === b ? 'ตรงกัน' : 'ไม่ตรงกัน';
+              };
+              var comparisonRows = [
+                ['ชื่อผู้ซื้อ (ไม่รวมคำระบุสาขา)', aiResult.buyerName, supplier.name, compareCompanyNameStatus(aiResult.buyerName, supplier.name)],
+                ['สำนักงานใหญ่', aiResult.headOffice, 'ต้องมีคำว่า สำนักงานใหญ่ บนบิลทุกประเภท', String(aiResult.headOffice || '').includes('สำนักงานใหญ่') ? 'พบคำบังคับ' : 'ไม่พบ — ต้องไม่ผ่าน'],
+                ['เลขผู้เสียภาษี', aiResult.taxId, supplier.taxId, compareStatus(aiResult.taxId, supplier.taxId, 'digits')]
+              ];
+              if (docType === 'บิลน้ำมัน') {
+                comparisonRows.push(['ทะเบียนรถ', aiResult.carPlate, carPlate, compareStatus(aiResult.carPlate, carPlate, 'text')]);
+                comparisonRows.push(['เลขไมล์', aiResult.odometer, 'ต้องปรากฏบนบิลน้ำมัน', String(aiResult.odometer || '').trim() ? 'พบข้อมูล' : 'ไม่พบ — ต้องไม่ผ่าน']);
+              }
+              var statusColor = function(status) {
+                if (status === 'ตรงกัน' || status === 'พบข้อมูล' || status === 'พบคำบังคับ') return '#15803d';
+                if (status === 'ไม่ตรงกัน' || status.indexOf('ไม่พบ') === 0) return '#b91c1c';
+                return '#a16207';
+              };
+              var comparisonHtml = '<div style="margin-top:14px;font-weight:700;">ตารางเปรียบเทียบกับข้อมูลในระบบ</div>' +
+                '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:13px;">' +
+                '<thead><tr style="background:#eef2f7;"><th style="padding:7px;border:1px solid #d7dee8;text-align:left;">รายการ</th><th style="padding:7px;border:1px solid #d7dee8;text-align:left;">AI อ่านได้</th><th style="padding:7px;border:1px solid #d7dee8;text-align:left;">ข้อมูลอ้างอิง</th><th style="padding:7px;border:1px solid #d7dee8;text-align:left;">ผลเปรียบเทียบ</th></tr></thead><tbody>';
+              comparisonRows.forEach(function(row) {
+                comparisonHtml += '<tr><td style="padding:7px;border:1px solid #d7dee8;">' + safeValue(row[0]) + '</td>' +
+                  '<td style="padding:7px;border:1px solid #d7dee8;">' + safeValue(row[1]) + '</td>' +
+                  '<td style="padding:7px;border:1px solid #d7dee8;">' + safeValue(row[2]) + '</td>' +
+                  '<td style="padding:7px;border:1px solid #d7dee8;font-weight:700;color:' + statusColor(row[3]) + ';">' + safeValue(row[3]) + '</td></tr>';
+              });
+              comparisonHtml += '</tbody></table></div>' +
+                '<div style="margin-top:8px;color:#64748b;font-size:12px;">หมายเหตุ: เปรียบเทียบชื่อบริษัทโดยแยกคำว่า สำนักงานใหญ่ ออกจากชื่อบริษัท แต่ยังตรวจคำว่า สำนักงานใหญ่ เป็นเงื่อนไขบังคับแยกต่างหากในเอกสารทุกประเภท; ตารางนี้ไม่แก้ไขข้อมูลแทนผู้ตรวจ และเลขไมล์ยังเป็นเงื่อนไขบังคับสำหรับบิลน้ำมัน</div>';
+              extractedFields.innerHTML += comparisonHtml;
+
+              // สร้างคำแนะนำจุดแก้ไขจากผลเปรียบเทียบและเงื่อนไขจริง โดยไม่เดาข้อมูลที่อ่านไม่ชัด
+              var correctionGuidance = [];
+              var hasUncertain = function(fieldName) {
+                return uncertain.some(function(item) {
+                  return String(item || '').toLowerCase().indexOf(String(fieldName).toLowerCase()) !== -1;
+                });
+              };
+              var addGuidance = function(category, title, finding, action, location) {
+                correctionGuidance.push({ category: category, title: title, finding: finding, action: action, location: location });
+              };
+              var companyStatus = compareCompanyNameStatus(aiResult.buyerName, supplier.name);
+              if (companyStatus === 'ไม่ตรงกัน') {
+                addGuidance('ข้อมูลไม่ตรง', 'ชื่อผู้ซื้อ/บริษัท', 'ชื่อบริษัทบนบิลไม่ตรงกับบริษัทที่เลือกในระบบ', 'ตรวจสอบชื่อบริษัทตามเอกสารต้นฉบับ และเลือกบริษัทให้ถูกต้องหรือส่งเอกสารฉบับที่ถูกต้อง', 'บริเวณข้อมูลผู้ซื้อ/ลูกค้า');
+              } else if (companyStatus === 'อ่านไม่พบ' || hasUncertain('buyerName')) {
+                addGuidance('อ่านข้อมูลไม่ชัด', 'ชื่อผู้ซื้อ/บริษัท', 'AI อ่านชื่อบริษัทได้ไม่ครบหรือไม่ชัดเจน', 'ตรวจภาพต้นฉบับหรือถ่ายภาพใหม่ให้เห็นชื่อบริษัทครบถ้วน', 'บริเวณข้อมูลผู้ซื้อ/ลูกค้า');
+              }
+              if (!String(aiResult.headOffice || '').includes('สำนักงานใหญ่')) {
+                addGuidance(hasUncertain('headOffice') ? 'อ่านข้อมูลไม่ชัด' : 'ข้อมูลตกหล่น', 'สำนักงานใหญ่', hasUncertain('headOffice') ? 'AI ยังยืนยันข้อความสาขาไม่ได้' : 'ไม่พบข้อความ “สำนักงานใหญ่” จากข้อมูลที่ AI อ่านได้', 'ตรวจสอบว่ามีคำว่า “สำนักงานใหญ่” พิมพ์อยู่บนเอกสารจริงหรือไม่ หากมีให้ถ่ายภาพบริเวณสาขาใหม่ให้ชัดเจน; ห้ามเติมข้อความแทนเอกสารต้นฉบับ', 'บริเวณข้อมูลสาขา/ข้อมูลผู้ซื้อ/เลขผู้เสียภาษี');
+              }
+              var taxStatus = compareStatus(aiResult.taxId, supplier.taxId, 'digits');
+              if (taxStatus === 'ไม่ตรงกัน') {
+                addGuidance('ข้อมูลไม่ตรง', 'เลขประจำตัวผู้เสียภาษี', 'เลขผู้เสียภาษีที่ AI อ่านได้ไม่ตรงกับข้อมูลบริษัทในระบบ', 'ตรวจสอบตัวเลขทุกหลักกับเอกสารต้นฉบับ และแก้ไขข้อมูลบริษัทหรือใช้เอกสารที่ถูกต้อง', 'บริเวณเลขประจำตัวผู้เสียภาษี');
+              } else if (taxStatus === 'อ่านไม่พบ' || hasUncertain('taxId')) {
+                addGuidance('อ่านข้อมูลไม่ชัด', 'เลขประจำตัวผู้เสียภาษี', 'AI อ่านเลขผู้เสียภาษีไม่ได้ครบถ้วน', 'ตรวจภาพต้นฉบับหรือถ่ายภาพใหม่ให้เห็นตัวเลขทุกหลัก', 'บริเวณเลขประจำตัวผู้เสียภาษี');
+              }
+              if (docType === 'บิลน้ำมัน') {
+                var plateStatus = compareStatus(aiResult.carPlate, carPlate, 'text');
+                if (plateStatus === 'ไม่ตรงกัน') {
+                  addGuidance('ข้อมูลไม่ตรง', 'ทะเบียนรถ', 'ทะเบียนที่ AI อ่านได้ (' + String(aiResult.carPlate || '') + ') ไม่ตรงกับทะเบียนที่เลือก (' + String(carPlate || '') + ')', 'ให้ผู้ตรวจเทียบทะเบียนบนบิลกับทะเบียนรถในระบบ และยืนยันค่าที่ถูกต้องก่อนดำเนินการ', 'บริเวณทะเบียนรถบนบิล/ส่วนรายละเอียดรถ');
+                } else if (plateStatus === 'อ่านไม่พบ' || hasUncertain('carPlate')) {
+                  addGuidance('อ่านข้อมูลไม่ชัด', 'ทะเบียนรถ', 'AI ไม่สามารถอ่านทะเบียนรถได้อย่างมั่นใจ จึงยังสรุปว่าทะเบียนหายหรือผิดไม่ได้', 'ให้ผู้ตรวจดูภาพต้นฉบับ หรือถ่ายภาพใหม่โดยเน้นบริเวณทะเบียนรถ', 'บริเวณทะเบียนรถบนบิล/ส่วนรายละเอียดรถ');
+                }
+                if (!String(aiResult.odometer || '').trim()) {
+                  addGuidance(hasUncertain('odometer') || aiResult.readable === false ? 'อ่านข้อมูลไม่ชัด' : 'ข้อมูลตกหล่น', 'เลขไมล์ (Odometer)', hasUncertain('odometer') || aiResult.readable === false ? 'AI อ่านเลขไมล์ไม่ได้ จึงยังยืนยันไม่ได้ว่าไม่มีเลขไมล์บนเอกสาร' : 'ไม่พบค่าเลขไมล์จากข้อมูลที่ AI อ่านได้', 'ตรวจดูว่าบิลมีการระบุเลขไมล์จริงหรือไม่ หากมีให้ถ่ายภาพบริเวณดังกล่าวใหม่ให้ชัดเจน หากไม่มีให้ดำเนินการตามระเบียบเพื่อให้มีหลักฐานเลขไมล์', 'บริเวณเลขไมล์/ระยะทาง/รายละเอียดการเติมน้ำมัน');
+                }
+              }
+              if (aiResult.readable === false && correctionGuidance.length === 0) {
+                addGuidance('อ่านข้อมูลไม่ชัด', 'ภาพเอกสาร', 'AI ระบุว่าอ่านเอกสารหรือข้อมูลสำคัญไม่ได้', 'ถ่ายภาพใหม่ให้เห็นเอกสารครบทั้งหน้า ไม่เบลอ ไม่ถูกตัด และไม่มีแสงสะท้อน หรือส่งให้เจ้าหน้าที่ตรวจด้วยคน', 'ภาพเอกสารทั้งหน้าและบริเวณข้อมูลสำคัญ');
+              }
+
+              var guidanceHtml = '<section aria-label="รายการข้อบกพร่องและคำแนะนำ" style="margin-top:14px;padding:12px;border:1px solid #f0c36d;border-radius:9px;background:#fffbeb;">' +
+                '<div style="font-weight:700;font-size:15px;margin-bottom:8px;">รายการข้อบกพร่องและคำแนะนำในการแก้ไข</div>';
+              if (correctionGuidance.length) {
+                guidanceHtml += '<div style="font-size:12px;color:#64748b;margin-bottom:8px;">พบรายการที่ควรตรวจสอบ ' + correctionGuidance.length + ' รายการ — คำแนะนำนี้เป็นแนวทางให้ผู้ตรวจ ไม่ได้แก้ไขข้อมูลบนเอกสารแทนผู้ใช้</div>';
+                correctionGuidance.forEach(function(item, index) {
+                  guidanceHtml += '<div style="padding:9px;margin-top:7px;background:#fff;border:1px solid #ead9ad;border-radius:7px;">' +
+                    '<div style="font-weight:700;">' + (index + 1) + '. ' + safeValue(item.title) + ' <span style="font-size:11px;color:#92400e;font-weight:600;">(' + safeValue(item.category) + ')</span></div>' +
+                    '<div style="margin-top:4px;font-size:13px;"><strong>สิ่งที่พบ:</strong> ' + safeValue(item.finding) + '</div>' +
+                    '<div style="margin-top:3px;font-size:13px;"><strong>ควรดำเนินการ:</strong> ' + safeValue(item.action) + '</div>' +
+                    '<div style="margin-top:3px;font-size:12px;color:#64748b;"><strong>จุดที่ควรตรวจ:</strong> ' + safeValue(item.location) + '</div></div>';
+                });
+                guidanceHtml += '<div style="margin-top:9px;padding:9px;background:#fff;border-radius:7px;font-size:13px;"><strong>สรุปสำหรับผู้ตรวจ:</strong> ' +
+                  safeValue(correctionGuidance.map(function(item) { return item.title + ': ' + item.action; }).join(' | ')) + '</div>';
+              } else {
+                guidanceHtml += '<div style="font-size:13px;color:#166534;">ไม่พบข้อบกพร่องจากรายการเปรียบเทียบที่ระบบตรวจได้ กรุณาตรวจทานเอกสารตามขั้นตอนปกติ</div>';
+              }
+              guidanceHtml += '</section>';
+              extractedFields.innerHTML += guidanceHtml;
+              extractedPanel.style.display = 'block';
+              extractedPanel.open = true;
+            }
             if (scanResultBox && scanResultTitle && scanResultReason) {
-              scanResultBox.className = 'scan-result-box ' + (isPassResult ? 'pass' : 'fail');
-              scanResultTitle.innerText = isPassResult ? 'ตรวจสอบผ่าน' : 'ตรวจสอบไม่ผ่าน';
+              scanResultBox.className = 'scan-result-box ' + (isPassResult ? 'pass' : (isReviewResult ? 'review' : 'fail'));
+              scanResultTitle.innerText = isPassResult ? 'ตรวจสอบผ่าน' : (isReviewResult ? 'ต้องให้ผู้ตรวจตรวจสอบ' : 'ตรวจสอบไม่ผ่าน');
               scanResultReason.innerText = 'รายละเอียดเหตุผล: ' + resultReason;
               scanResultBox.style.display = 'block';
             }
@@ -1790,6 +2427,8 @@ async function loadVehicles() {
             var newRecord = {
               id: recordId,
               createdAt: recordId,
+              correctionOfRecordId: correctionOfRecordId || null,
+              revisionNumber: correctionOfRecordId ? (function(){ var parent = (window.smartReceiptHistoryCache || []).find(function(x){ return String(x.id) === String(correctionOfRecordId); }); return parent ? Number(parent.revisionNumber || 1) + 1 : 2; })() : 1,
               date: billDateStr,
               month: month,
               year: dateObj.getFullYear(),
@@ -1799,9 +2438,21 @@ async function loadVehicles() {
               docType: docType,
               companyName: selectedCompany,
               carPlate: carPlate || '-',
+              aiBuyerName: (aiResult && aiResult.buyerName) ? aiResult.buyerName : '',
+              aiTaxId: (aiResult && aiResult.taxId) ? aiResult.taxId : '',
+              aiCarPlate: (aiResult && aiResult.carPlate) ? aiResult.carPlate : '',
+              aiOdometer: (aiResult && aiResult.odometer) ? aiResult.odometer : '',
+              humanReviewedCarPlate: '',
+              humanReviewStatus: 'รอผู้ตรวจยืนยัน',
+              humanReviewNote: '',
+              humanReviewedAt: null,
+              aiUncertainFields: (aiResult && Array.isArray(aiResult.uncertainFields)) ? aiResult.uncertainFields : [],
+              correctionGuidance: (typeof correctionGuidance !== 'undefined') ? correctionGuidance : [],
+              aiReadable: aiResult && typeof aiResult.readable === 'boolean' ? aiResult.readable : null,
               extractedText: (aiResult && aiResult.extractedText) ? aiResult.extractedText : '',
-              status: (aiResult && aiResult.match) ? 'ถูกต้อง (ผ่าน)' : 'ไม่ผ่าน',
-              statusClass: (aiResult && aiResult.match) ? 'badge-success' : 'badge-danger',
+              status: isPassResult ? 'ถูกต้อง (ผ่าน)' : (isReviewResult ? 'รอตรวจสอบโดยผู้ตรวจ' : 'ไม่ผ่าน'),
+              statusClass: isPassResult ? 'badge-success' : (isReviewResult ? 'badge-warning' : 'badge-danger'),
+              isReview: isReviewResult,
               reason: (aiResult && aiResult.reason) ? aiResult.reason : 'AI ไม่ได้ส่งคำอธิบายรายละเอียด',
               isPass: (aiResult && aiResult.match) ? aiResult.match : false,
             };
@@ -1819,11 +2470,72 @@ async function loadVehicles() {
             }
             try {
               savedHistoryDoc = await db.collection('smartReceiptHistory').add(newRecord);
+              if (correctionOfRecordId) {
+                try { await db.collection('smartReceiptHistory').doc(String(correctionOfRecordId)).update({ correctionStatus: 'มีเอกสารฉบับแก้ไขส่งตรวจแล้ว', correctedByRecordId: savedHistoryDoc.id, correctionSubmittedAt: Date.now() }); }
+                catch (linkErr) { console.warn('บันทึกลิงก์เอกสารฉบับแก้ไขไม่สำเร็จ:', linkErr); }
+              }
             } catch (writeErr) {
               console.error('บันทึกประวัติ Firestore ไม่สำเร็จ:', writeErr);
               var detail = writeErr && writeErr.message ? writeErr.message : String(writeErr);
               if (authError) detail += ' | Auth: ' + (authError.message || String(authError));
               throw new Error('บันทึกประวัติไม่สำเร็จ: ' + detail);
+            }
+
+            // เพิ่มขั้นตอนให้ผู้ตรวจยืนยันทะเบียนเมื่อ AI อ่านไม่ตรง โดยไม่แก้ผลผ่าน/ไม่ผ่านและไม่เขียนทับค่าที่ AI อ่าน
+            if (docType === 'บิลน้ำมัน' && String(aiResult.carPlate || '').trim() &&
+                String(aiResult.carPlate).normalize('NFC').toLowerCase().replace(/[\s\u200b\-–—.,/]+/g, '') !==
+                String(carPlate || '').normalize('NFC').toLowerCase().replace(/[\s\u200b\-–—.,/]+/g, '')) {
+              var reviewWrap = document.createElement('div');
+              reviewWrap.style.cssText = 'margin-top:12px;padding:12px;border:1px solid #f0c36d;border-radius:8px;background:#fffbeb;';
+              var reviewTitle = document.createElement('div');
+              reviewTitle.style.cssText = 'font-weight:700;margin-bottom:6px;';
+              reviewTitle.textContent = 'ต้องให้ผู้ตรวจยืนยันทะเบียนรถ';
+              var reviewHelp = document.createElement('div');
+              reviewHelp.style.cssText = 'font-size:13px;margin-bottom:8px;';
+              reviewHelp.textContent = 'ค่า AI ที่อ่านได้: ' + aiResult.carPlate + ' | ทะเบียนที่เลือกในระบบ: ' + carPlate + ' — ค่าจาก AI จะถูกเก็บไว้เป็นหลักฐานและไม่ถูกเขียนทับ';
+              var reviewInputLabel = document.createElement('label');
+              reviewInputLabel.textContent = 'ทะเบียนที่ผู้ตรวจยืนยัน (แก้ไขได้เฉพาะการบันทึกผลตรวจทานนี้)';
+              reviewInputLabel.style.display = 'block';
+              reviewInputLabel.style.marginBottom = '4px';
+              var reviewInput = document.createElement('input');
+              reviewInput.type = 'text';
+              reviewInput.value = carPlate || '';
+              reviewInput.maxLength = 30;
+              reviewInput.style.cssText = 'width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:8px;';
+              var reviewButton = document.createElement('button');
+              reviewButton.type = 'button';
+              reviewButton.className = 'btn-primary';
+              reviewButton.textContent = 'บันทึกผลยืนยันโดยผู้ตรวจ';
+              var reviewStatus = document.createElement('div');
+              reviewStatus.style.cssText = 'font-size:12px;margin-top:7px;';
+              reviewButton.addEventListener('click', async function() {
+                var reviewedPlate = reviewInput.value.trim();
+                if (!reviewedPlate) { reviewStatus.textContent = 'กรุณากรอกทะเบียนที่ตรวจยืนยัน'; return; }
+                reviewButton.disabled = true;
+                reviewStatus.textContent = 'กำลังบันทึกผลตรวจทาน...';
+                try {
+                  await db.collection('smartReceiptHistory').doc(savedHistoryDoc.id).update({
+                    humanReviewedCarPlate: reviewedPlate,
+                    humanReviewStatus: 'ผู้ตรวจยืนยันแล้ว',
+                    humanReviewNote: 'ผู้ตรวจยืนยันทะเบียนด้วยตนเอง; ค่า AI เดิม: ' + aiResult.carPlate,
+                    humanReviewedAt: Date.now()
+                  });
+                  reviewStatus.textContent = 'บันทึกผลตรวจทานแล้ว — ผลผ่าน/ไม่ผ่านเดิมไม่เปลี่ยนแปลง';
+                  reviewStatus.style.color = '#166534';
+                  reviewButton.textContent = 'บันทึกแล้ว';
+                } catch (reviewError) {
+                  reviewStatus.textContent = 'บันทึกไม่สำเร็จ: ' + (reviewError.message || String(reviewError));
+                  reviewStatus.style.color = '#b91c1c';
+                  reviewButton.disabled = false;
+                }
+              });
+              reviewWrap.appendChild(reviewTitle);
+              reviewWrap.appendChild(reviewHelp);
+              reviewWrap.appendChild(reviewInputLabel);
+              reviewWrap.appendChild(reviewInput);
+              reviewWrap.appendChild(reviewButton);
+              reviewWrap.appendChild(reviewStatus);
+              if (extractedFields) extractedFields.appendChild(reviewWrap);
             }
 
             // เก็บไฟล์ต้นฉบับไว้ใน IndexedDB ของเครื่องนี้ (ถ้าทำได้)
@@ -1835,21 +2547,31 @@ async function loadVehicles() {
 
             statusBox.style.display = 'none';
             if (scanResultBox && scanResultTitle && scanResultReason) {
-              scanResultTitle.innerText = (isPassResult ? 'ตรวจสอบผ่าน' : 'ตรวจสอบไม่ผ่าน') + ' — บันทึกประวัติเรียบร้อยแล้ว';
+              scanResultTitle.innerText = (isPassResult ? 'ตรวจสอบผ่าน' : (isReviewResult ? 'รอตรวจสอบโดยผู้ตรวจ' : 'ตรวจสอบไม่ผ่าน')) + ' — บันทึกประวัติเรียบร้อยแล้ว';
               scanResultReason.innerText = 'รายละเอียดเหตุผล: ' + resultReason;
               scanResultBox.style.display = 'block';
             }
             await loadHistory();
             await loadDashboardStats();
             document.getElementById('docForm').reset();
+            updateSelectedFileControl();
+            var correctionNotice = document.getElementById('correctionModeNotice');
+            if (correctionNotice) { correctionNotice.style.display = 'none'; correctionNotice.textContent = ''; }
 
-            if (!(aiResult && aiResult.match)) {
+            if (!isPassResult && !isReviewResult) {
               showFailModal(resultReason);
             }
     } catch (err) {
-        console.error(err);
+        console.error('Smart Receipt analysis failed:', err);
         statusBox.style.display = 'none';
-        alert('เกิดข้อผิดพลาด: ' + err.message);
+        // Error เป็นสถานะแยกต่างหาก ไม่ใช่ผลบิลไม่ผ่าน และไม่บันทึกลงประวัติการตรวจ
+        if (scanResultBox && scanResultTitle && scanResultReason) {
+          scanResultBox.className = 'scan-result-box error';
+          scanResultTitle.innerText = 'ตรวจไม่สำเร็จ — ยังไม่มีผลตรวจจาก AI';
+          scanResultReason.innerText = (err && err.message ? err.message : 'เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ') + ' | รายการนี้ไม่ได้ถูกบันทึกเป็นผลผ่าน/ไม่ผ่าน กรุณาลองใหม่หรือส่งให้เจ้าหน้าที่ตรวจด้วยคน';
+          scanResultBox.style.display = 'block';
+        }
+        alert('ตรวจไม่สำเร็จ (ระบบ/API): ' + (err && err.message ? err.message : String(err)) + '\n\nรายการนี้จะไม่ถูกบันทึกเป็นผลผ่านหรือไม่ผ่าน กรุณาลองใหม่ หรือส่งให้เจ้าหน้าที่ตรวจด้วยคน');
     } finally {
         scanBtn.disabled = false;
         scanBtn.innerText = 'ให้ AI ตรวจสอบเอกสาร';
@@ -1906,13 +2628,29 @@ async function loadVehicles() {
                 'data-filetype="' + escapeHtmlAttr(String(item.fileType || '')) + '">👁</button>';
 
               var textBtn =
-                '<button class="btn-eye" title="ดูรายละเอียด AI" onclick="viewExtractedText(' +
-                JSON.stringify(item.id) +
-                ')">&#128126;</button>';
+                '<button class="btn-eye" title="ดูรายละเอียด AI และผลยืนยันผู้ตรวจ" ' +
+                'onclick="viewExtractedTextByRow(this)" data-id="' +
+                escapeHtmlAttr(String(item.id || '')) + '">&#128126;</button>';
 
               var reasonLine = item.reason
-                ? '<br><small style="color:var(--text-muted);">' + item.reason + '</small>'
+                ? '<br><small style="color:var(--text-muted);">' + escapeHtmlAttr(item.reason) + '</small>'
                 : '<br><small style="color:var(--text-muted);">ไม่มีคำอธิบาย</small>';
+              var reviewerStatus = item.humanReviewStatus || 'ยังไม่มีข้อมูลการยืนยัน';
+              var reviewerLine = '<br><small style="color:#7c5b16;font-weight:600;">ผู้ตรวจ: ' + escapeHtmlAttr(reviewerStatus) + '</small>';
+              var revisionLine = item.correctionOfRecordId ? '<br><small style="color:#1d4ed8;">เอกสารแก้ไข รอบที่ ' + escapeHtmlAttr(String(item.revisionNumber || 2)) + '</small>' : (item.correctionStatus ? '<br><small style="color:#1d4ed8;">' + escapeHtmlAttr(item.correctionStatus) + '</small>' : '');
+
+              // แสดงปุ่มส่งฉบับแก้ไขเฉพาะเอกสารที่ผล AI เป็น 'ไม่ผ่าน'
+              // ไม่แสดงสำหรับเอกสารผ่านหรือรอตรวจสอบโดยผู้ตรวจ และไม่แสดงซ้ำเมื่อส่งฉบับแก้ไขแล้ว
+              var isFailedDocument = item.isPass === false &&
+                !(item.isReview || item.status === 'รอตรวจสอบโดยผู้ตรวจ');
+              var canSubmitCorrection = isFailedDocument &&
+                !item.correctedByRecordId && item.correctionStatus !== 'มีเอกสารฉบับแก้ไขส่งตรวจแล้ว';
+              var correctionBtn = canSubmitCorrection
+                ? '<button type="button" title="เริ่มส่งบิลฉบับแก้ไขและเชื่อมกับรายการนี้" ' +
+                  'onclick="startCorrectionUploadByRow(this)" data-id="' +
+                  escapeHtmlAttr(String(item.id || '')) + '" ' +
+                  'style="display:block;margin:4px auto;padding:4px 6px;border:0;border-radius:5px;background:#0d6efd;color:#fff;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;">ส่งฉบับแก้ไข</button>'
+                : '';
 
               tbody.innerHTML +=
                 '<tr>' +
@@ -1921,9 +2659,9 @@ async function loadVehicles() {
                 '<td>' + (item.fileName || '') + '</td>' +
                 '<td>' + (item.docType || '') + '</td>' +
                 '<td>' + (item.companyName || '') + '</td>' +
-                '<td><span class="' + (item.statusClass || '') + '">' + (item.status || '') + '</span>' +
-                reasonLine + '</td>' +
-                '<td>' + viewBtn + textBtn +
+                '<td><span class="' + escapeHtmlAttr(item.statusClass || '') + '">' + escapeHtmlAttr(item.status || '') + '</span>' +
+                reviewerLine + revisionLine + reasonLine + '</td>' +
+                '<td>' + viewBtn + textBtn + correctionBtn +
                 '<button class="btn-danger" onclick="deleteRecordByRow(this)" ' +
                 'data-id="' + escapeHtmlAttr(String(item.id || '')) + '">ลบ</button></td>' +
                 '</tr>';
@@ -1979,7 +2717,8 @@ async function loadVehicles() {
 
             var total = filtered.length;
             var passCount = filtered.filter(function (i) { return i.isPass; }).length;
-            var failItems = filtered.filter(function (i) { return !i.isPass; });
+            var reviewItems = filtered.filter(function (i) { return i.isReview || i.status === 'รอตรวจสอบโดยผู้ตรวจ'; });
+            var failItems = filtered.filter(function (i) { return !i.isPass && !(i.isReview || i.status === 'รอตรวจสอบโดยผู้ตรวจ'); });
 
             document.getElementById('statTotal').innerText = total;
             document.getElementById('statPass').innerText = passCount;
@@ -1997,14 +2736,14 @@ async function loadVehicles() {
             });
 
             var breakdownEl = document.getElementById('failTypeBreakdown');
-            breakdownEl.innerText = breakdownText.length > 0 ? breakdownText.join(', ') : 'ไม่มีบิลที่ไม่ผ่าน';
+            breakdownEl.innerText = (breakdownText.length > 0 ? breakdownText.join(', ') : 'ไม่มีบิลที่ไม่ผ่าน') + (reviewItems.length ? ' | รอตรวจสอบโดยผู้ตรวจ: ' + reviewItems.length + ' บิล' : '');
 
             var companyStats = {};
             filtered.forEach(function (item) {
               if (!companyStats[item.companyName]) companyStats[item.companyName] = { total: 0, pass: 0, fail: 0 };
               companyStats[item.companyName].total++;
               if (item.isPass) companyStats[item.companyName].pass++;
-              else companyStats[item.companyName].fail++;
+              else if (!(item.isReview || item.status === 'รอตรวจสอบโดยผู้ตรวจ')) companyStats[item.companyName].fail++;
             });
 
             var compTbody = document.getElementById('companyStatsTableBody');
@@ -2040,16 +2779,17 @@ async function loadVehicles() {
             if (!companyStats[item.companyName]) companyStats[item.companyName] = { total: 0, pass: 0, fail: 0 };
             companyStats[item.companyName].total++;
             if (item.isPass) companyStats[item.companyName].pass++;
-            else companyStats[item.companyName].fail++;
+            else if (!(item.isReview || item.status === 'รอตรวจสอบโดยผู้ตรวจ')) companyStats[item.companyName].fail++;
           });
 
           var csvContent = "\uFEFF";
           csvContent += "=== รายงานสรุป Smart Receipt (Gemini AI) ===\n";
-          csvContent += "ชื่อบริษัทลูกค้า,จำนวนบิลทั้งหมด,ถูกต้อง (ผ่าน),ไม่ถูกต้อง\n";
+          csvContent += "ชื่อบริษัทลูกค้า,จำนวนบิลทั้งหมด,ถูกต้อง (ผ่าน),ไม่ถูกต้อง,รอตรวจสอบ\n";
                       Object.keys(companyStats).forEach(function(comp) {
 
             var s = companyStats[comp];
-            csvContent += '"' + comp + '",' + s.total + ',' + s.pass + ',' + s.fail + '\n';
+            var reviewCount = filtered.filter(function(item) { return item.companyName === comp && (item.isReview || item.status === 'รอตรวจสอบโดยผู้ตรวจ'); }).length;
+            csvContent += '"' + comp + '",' + s.total + ',' + s.pass + ',' + s.fail + ',' + reviewCount + '\n';
           });
 
           csvContent += "\n\n=== รายละเอียดประวัติทั้งหมด ===\n";
