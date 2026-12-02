@@ -861,8 +861,16 @@ const firebaseAuthReady = auth.signInAnonymously()
               <input type="file" id="docFile" accept="image/*,.pdf" required onchange="updateSelectedFileControl()" style="flex:1;min-width:220px;">
               <button type="button" id="openReceiptCameraBtn" class="btn-clear-all" style="background:#0d6efd;color:#fff;padding:10px 14px;white-space:nowrap;" onclick="openReceiptCamera()">📷 ถ่ายภาพบิล</button>
             </div>
-            <input type="file" id="cameraFile" accept="image/*" capture="environment" aria-label="ถ่ายภาพบิลด้วยกล้อง" style="display:none;" onchange="useCapturedReceiptPhoto()">
-            <small style="display:block;color:var(--text-muted);font-size:13px;margin-top:6px;">เลือก Choose File เพื่อแนบภาพหรือ PDF ที่มีอยู่แล้ว หรือกด “ถ่ายภาพบิล” เพื่อเปิดกล้องและถ่ายบิลใหม่</small>
+            <input type="file" id="cameraFile" accept="image/*" aria-label="ถ่ายภาพบิลด้วยกล้อง" style="display:none;" onchange="useCapturedReceiptPhoto()">
+            <div id="receiptCameraModal" role="dialog" aria-modal="true" aria-label="ถ่ายภาพบิล" style="display:none;position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.92);padding:16px;box-sizing:border-box;align-items:center;justify-content:center;">
+              <div style="width:min(100%,620px);display:flex;flex-direction:column;gap:12px;color:#fff;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;"><strong style="font-size:18px;">📷 ถ่ายภาพบิล</strong><button type="button" onclick="closeReceiptCamera()" aria-label="ปิดกล้อง" style="border:0;border-radius:8px;padding:9px 14px;background:#fff;color:#111;font-weight:600;">ปิด ✕</button></div>
+                <video id="receiptCameraVideo" autoplay playsinline muted style="width:100%;max-height:65vh;object-fit:contain;background:#111;border-radius:12px;"></video>
+                <p id="receiptCameraMessage" style="margin:0;font-size:13px;text-align:center;">จัดบิลให้อยู่ในกรอบ แล้วกดถ่ายภาพ</p>
+                <button type="button" id="captureReceiptPhotoBtn" onclick="captureReceiptPhoto()" style="border:0;border-radius:10px;padding:14px;background:#0d6efd;color:#fff;font-size:17px;font-weight:700;">ถ่ายภาพ</button>
+              </div>
+            </div>
+            <small style="display:block;color:var(--text-muted);font-size:13px;margin-top:6px;">เลือก Choose File เพื่อแนบภาพหรือ PDF ที่มีอยู่แล้ว หรือกด “ถ่ายภาพบิล” เพื่อเปิดกล้องหลังและถ่ายภาพในหน้าเว็บ</small>
             <div id="selectedFileControl" style="display:none; margin-top:8px; padding:8px 10px; border:1px solid #bfdbfe; background:#eff6ff; border-radius:8px; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;" aria-live="polite">
               <span id="selectedFileName" style="font-size:13px; color:#1e40af; overflow-wrap:anywhere;"></span>
               <button type="button" id="clearSelectedFileBtn" class="btn-clear-all" style="background:#dc3545; color:#fff;" onclick="clearSelectedReceiptFile()">ยกเลิกไฟล์ที่เลือก</button>
@@ -2121,15 +2129,78 @@ async function loadVehicles() {
           name.textContent = hasFile ? 'ไฟล์ที่เลือก: ' + fileInput.files[0].name : '';
         }
 
-        // เปิดกล้องสำหรับถ่ายบิลจริงแยกจากปุ่มเลือกไฟล์
-        function openReceiptCamera() {
-          var cameraInput = document.getElementById('cameraFile');
-          if (!cameraInput) return;
-          cameraInput.value = '';
-          cameraInput.click();
+        // เปิดกล้องหลังในหน้าเว็บโดยตรง (ต้องใช้งานผ่าน HTTPS และได้รับอนุญาตจากผู้ใช้)
+        var activeReceiptCameraStream = null;
+        async function openReceiptCamera() {
+          var modal = document.getElementById('receiptCameraModal');
+          var video = document.getElementById('receiptCameraVideo');
+          var message = document.getElementById('receiptCameraMessage');
+          if (!modal || !video) return;
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            alert('เบราว์เซอร์นี้ไม่รองรับการเปิดกล้องในหน้าเว็บ กรุณาใช้ Choose File เพื่อเลือกรูปภาพแทน');
+            return;
+          }
+          try {
+            closeReceiptCamera();
+            modal.style.display = 'flex';
+            message.textContent = 'กำลังขออนุญาตเปิดกล้อง...';
+            activeReceiptCameraStream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+              audio: false
+            });
+            video.srcObject = activeReceiptCameraStream;
+            await video.play();
+            message.textContent = 'จัดบิลให้อยู่ในกรอบ แล้วกดถ่ายภาพ';
+          } catch (err) {
+            closeReceiptCamera();
+            var detail = (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError'))
+              ? 'กรุณาอนุญาตให้เว็บไซต์ใช้กล้องจากการตั้งค่าเบราว์เซอร์ แล้วลองอีกครั้ง'
+              : 'ไม่สามารถเปิดกล้องได้ กรุณาตรวจสอบว่าเปิดเว็บไซต์ผ่าน HTTPS และไม่มีแอปอื่นกำลังใช้กล้อง';
+            alert(detail);
+          }
         }
 
-        // นำภาพที่ถ่ายจากกล้องมาใส่ในช่องไฟล์หลัก เพื่อให้ขั้นตอนตรวจ AI ใช้ระบบเดิมได้
+        // ถ่ายภาพจากวิดีโอแล้วใส่ลงช่องไฟล์หลัก เพื่อใช้ขั้นตอนตรวจ AI เดิม
+        function captureReceiptPhoto() {
+          var video = document.getElementById('receiptCameraVideo');
+          var fileInput = document.getElementById('docFile');
+          if (!video || !fileInput || !video.videoWidth || !video.videoHeight) {
+            alert('กล้องยังไม่พร้อม กรุณารอสักครู่แล้วลองถ่ายอีกครั้ง');
+            return;
+          }
+          var canvas = document.createElement('canvas');
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          var context = canvas.getContext('2d');
+          context.drawImage(video, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(function(blob) {
+            if (!blob) { alert('บันทึกภาพจากกล้องไม่สำเร็จ กรุณาลองใหม่'); return; }
+            try {
+              var photo = new File([blob], 'receipt-camera-' + Date.now() + '.jpg', { type: 'image/jpeg' });
+              var transfer = new DataTransfer();
+              transfer.items.add(photo);
+              fileInput.files = transfer.files;
+              updateSelectedFileControl();
+              closeReceiptCamera();
+            } catch (err) {
+              alert('ไม่สามารถแนบภาพจากกล้องได้ในเบราว์เซอร์นี้ กรุณาใช้ Choose File แทน');
+            }
+          }, 'image/jpeg', 0.9);
+        }
+
+        // ปิดกล้องและหยุดการทำงานของกล้องทุกครั้งที่ปิดหน้าต่าง
+        function closeReceiptCamera() {
+          var modal = document.getElementById('receiptCameraModal');
+          var video = document.getElementById('receiptCameraVideo');
+          if (activeReceiptCameraStream) {
+            activeReceiptCameraStream.getTracks().forEach(function(track) { track.stop(); });
+            activeReceiptCameraStream = null;
+          }
+          if (video) video.srcObject = null;
+          if (modal) modal.style.display = 'none';
+        }
+
+        // นำภาพที่เลือกจาก input สำรองมาใส่ในช่องไฟล์หลัก
         function useCapturedReceiptPhoto() {
           var cameraInput = document.getElementById('cameraFile');
           var fileInput = document.getElementById('docFile');
