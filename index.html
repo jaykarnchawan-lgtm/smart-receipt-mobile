@@ -732,6 +732,97 @@ const firebaseAuthReady = auth.signInAnonymously()
       h2 { font-size: 18px !important; }
       .app-title h1 { font-size: 20px; }
     }
+
+    /* R6.12: make the AI detail modal usable on short mobile screens */
+    #textModal .image-modal-content {
+      box-sizing: border-box;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    #textModal .text-modal-topbar {
+      position: sticky;
+      top: -12px;
+      z-index: 3;
+      display: flex;
+      justify-content: flex-end;
+      padding: 4px 0 8px;
+      background: #fff;
+    }
+    #textModal .text-modal-topbar button {
+      border: 0;
+      border-radius: 7px;
+      padding: 9px 14px;
+      min-height: 40px;
+      background: #6c757d;
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+    }
+    @media (max-width: 768px) {
+      #textModal.modal-backdrop {
+        align-items: flex-start;
+        justify-content: center;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        box-sizing: border-box;
+        padding: max(8px, env(safe-area-inset-top)) 0 max(8px, env(safe-area-inset-bottom));
+        height: 100dvh;
+      }
+      #textModal .image-modal-content {
+        width: calc(100vw - 16px);
+        max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+        min-height: 0;
+        margin: auto;
+        padding: 10px;
+        overflow-y: auto;
+        flex: 0 0 auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      #textModal .image-modal-content > h3 {
+        font-size: 18px !important;
+        line-height: 1.35 !important;
+        margin: 2px 0 8px !important;
+      }
+      #textModal .text-box {
+        max-height: 24dvh;
+        min-height: 10dvh;
+        flex: 0 0 auto;
+        margin: 6px 0 10px;
+        font-size: 14px !important;
+        line-height: 1.55 !important;
+        padding: 10px !important;
+      }
+      #textModal #historyReviewActions {
+        max-height: 42dvh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        margin-top: 8px !important;
+        padding: 9px !important;
+        font-size: 13px !important;
+        -webkit-overflow-scrolling: touch;
+      }
+      #textModal #historyReviewActions > div {
+        font-size: 13px !important;
+      }
+      #textModal #historyReviewActions button {
+        font-size: 14px !important;
+        padding: 9px 10px !important;
+        min-height: 42px;
+      }
+      #textModal #historyReviewActions input,
+      #textModal #historyReviewActions select,
+      #textModal #historyReviewActions textarea {
+        font-size: 14px !important;
+        min-height: 40px;
+      }
+      #textModal .text-modal-bottom-close {
+        position: sticky;
+        bottom: -10px;
+        z-index: 2;
+        background: #fff;
+        padding: 8px 0 2px;
+      }
+    }
   </style>
     <link rel="icon" href="data:,">
   </head>
@@ -759,10 +850,11 @@ const firebaseAuthReady = auth.signInAnonymously()
 
   <div id="textModal" class="modal-backdrop">
     <div class="image-modal-content">
+      <div class="text-modal-topbar"><button type="button" onclick="closeTextModal()" aria-label="ปิดรายละเอียด">✕ ปิดหน้าต่าง</button></div>
       <h3 style="margin-top: 0; color: var(--primary-blue);">รายละเอียดผลการตรวจสอบ</h3>
       <div id="extractedTextBox" class="text-box"></div>
       <div id="historyReviewActions" style="display:none;margin-top:12px;padding:12px;border:1px solid #f0c36d;border-radius:8px;background:#fffbeb;"></div>
-      <div style="text-align: right;"><button
+      <div class="text-modal-bottom-close" style="text-align: right;"><button
           style="background: #6c757d; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer;"
           onclick="closeTextModal()">ปิดหน้าต่าง</button></div>
     </div>
