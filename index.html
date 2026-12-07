@@ -967,9 +967,8 @@ const firebaseAuthReady = auth.signInAnonymously()
         <h1>Smart Receipt</h1>
         <p>ระบบตรวจสอบใบเสร็จอัจฉริยะ (ขับเคลื่อนด้วย Gemini AI Vision)</p>
       </div>
-      <div class="api-key-box">
-        <label for="geminiApiKey" style="margin:0; font-size:12px;">Gemini API Key (ชั่วคราว):</label>
-        <input type="password" id="geminiApiKey" placeholder="วาง API Key ที่นี่..." onchange="saveApiKey()">
+      <div class="api-key-box" style="font-size:12px;color:#13795b;font-weight:600;padding:10px 14px;border:1px solid #b7e4d2;border-radius:8px;background:#f0fdf7;">
+        <span>เชื่อมต่อ Gemini AI ผ่านระบบส่วนกลาง</span>
       </div>
     </div>
 
@@ -1367,15 +1366,10 @@ const firebaseAuthReady = auth.signInAnonymously()
       });
     }
 
-    function saveApiKey() {
-      var key = document.getElementById('geminiApiKey').value.trim();
-      localStorage.setItem('geminiApiKey', key);
-    }
-
-    function loadApiKey() {
-      var key = localStorage.getItem('geminiApiKey') || '';
-      if (key) document.getElementById('geminiApiKey').value = key;
-    }
+    // API Key is stored only in Netlify Function environment variables.
+    // Keep these no-op functions for compatibility with the existing startup flow.
+    function saveApiKey() { return true; }
+    function loadApiKey() { return true; }
 
     async function clearAllData() {
       if (!confirm('ต้องการล้างประวัติทั้งหมดหรือไม่?')) return;
@@ -1406,11 +1400,6 @@ const firebaseAuthReady = auth.signInAnonymously()
     }
 
     async function analyzeReceiptWithGemini(file, dataUrl, targetCompany, taxId, targetDocType, selectedCarPlate) {
-      var apiKey = localStorage.getItem('geminiApiKey') || document.getElementById('geminiApiKey').value.trim();
-      if (!apiKey) {
-        throw new Error('กรุณากรอก Gemini API Key ที่มุมบนขวาก่อนใช้งาน');
-      }
-
       if (targetDocType === 'บิลน้ำมัน' && !selectedCarPlate) {
         throw new Error('กรุณาเลือกเลขทะเบียนรถให้ถูกต้องสำหรับบิลน้ำมัน');
       }
@@ -1454,74 +1443,33 @@ const firebaseAuthReady = auth.signInAnonymously()
       var promptEvidence = document.getElementById('promptEvidence');
       if (promptEvidence) promptEvidence.open = true;
 
-      // ดึงรายชื่อโมเดลเป็นเพียงขั้นตอนช่วยเลือกโมเดล ไม่ควรทำให้การตรวจหยุดทันทีเมื่อ endpoint นี้ขัดข้อง
-      // หากรายการโมเดลดึงไม่ได้ ให้ลองโมเดลสำรองที่ระบุไว้ แล้วให้ผลจาก generateContent เป็นตัวตัดสินจริง
-      var availableModels = [];
-      var modelListWarning = '';
+      // เรียก Gemini ผ่าน Netlify Function เพื่อไม่เปิดเผย Gemini API Key ในเบราว์เซอร์
+      var currentUser = auth.currentUser;
+      if (!currentUser) {
+        throw new Error('ไม่พบการยืนยันตัวตน กรุณารีเฟรชหน้าเว็บแล้วลองใหม่');
+      }
+      var firebaseIdToken = await currentUser.getIdToken();
+      var response;
       try {
-        var listRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + apiKey, { signal: AbortSignal.timeout(20000) });
-        if (listRes.ok) {
-          var listData = await listRes.json();
-          if (listData.models) {
-            listData.models.forEach(function (m) {
-              var name = String(m.name || '').replace('models/', '');
-              if (m.supportedGenerationMethods && m.supportedGenerationMethods.includes('generateContent') && /^gemini-.*flash/i.test(name) && !/tts|live|audio/i.test(name)) {
-                availableModels.push(name);
-              }
-            });
-          }
-        } else {
-          var listError = await listRes.json().catch(function () { return null; });
-          var listMessage = listError && listError.error && listError.error.message;
-          modelListWarning = 'ดึงรายชื่อโมเดลไม่สำเร็จ (HTTP ' + listRes.status + ')' + (listMessage ? ': ' + listMessage : '');
-        }
-      } catch (listFetchError) {
-        modelListWarning = 'ดึงรายชื่อโมเดลไม่สำเร็จ: ' + (listFetchError && listFetchError.message ? listFetchError.message : String(listFetchError));
+        response = await fetch('/.netlify/functions/gemini-proxy', {
+          method: 'POST',
+          signal: AbortSignal.timeout(110000),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + firebaseIdToken
+          },
+          body: JSON.stringify({
+            promptText: promptText,
+            imagePart: imagePart,
+            modelName: 'gemini-2.5-flash'
+          })
+        });
+      } catch (proxyFetchError) {
+        throw new Error('ติดต่อระบบ AI ส่วนกลางไม่สำเร็จ: ' + (proxyFetchError && proxyFetchError.message ? proxyFetchError.message : String(proxyFetchError)));
       }
-
-      if (availableModels.length === 0) {
-        // รายชื่อสำรองใช้เฉพาะเมื่อ list endpoint ใช้งานไม่ได้หรือไม่พบ Flash model
-        availableModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
-      }
-
-      var response = null;
-      var lastError = '';
-
-      for (var i = 0; i < availableModels.length; i++) {
-        var modelName = availableModels[i];
-        var apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent?key=' + apiKey;
-
-        try {
-          response = await fetch(apiUrl, {
-            method: 'POST',
-            signal: AbortSignal.timeout(90000),
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{
-                parts: [
-                  { text: promptText },
-                  imagePart
-                ]
-              }],
-              generationConfig: { responseMimeType: "application/json" }
-            })
-          });
-
-          if (response.ok) {
-            break;
-          } else {
-            var errJson = await response.json().catch(function () { });
-            lastError = errJson && errJson.error ? errJson.error.message : 'API Error: ' + response.status;
-          }
-        } catch (ex) {
-          lastError = ex.message;
-        }
-      }
-
-      if (!response || !response.ok) {
-        var generationError = lastError || 'ไม่สามารถประมวลผลผ่านโมเดลใดๆ ได้ในขณะนี้';
-        if (modelListWarning) generationError += ' | ' + modelListWarning;
-        throw new Error(generationError);
+      if (!response.ok) {
+        var proxyError = await response.json().catch(function () { return {}; });
+        throw new Error((proxyError && proxyError.error) ? proxyError.error : 'ระบบ AI ส่วนกลางตอบกลับผิดพลาด (HTTP ' + response.status + ')');
       }
 
       var resultData = await response.json();
