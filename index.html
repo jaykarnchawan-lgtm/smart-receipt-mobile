@@ -1451,7 +1451,7 @@ const firebaseAuthReady = auth.signInAnonymously()
       var firebaseIdToken = await currentUser.getIdToken();
       var response;
       try {
-        response = await fetch('/.netlify/functions/gemini-proxy', {
+        response = await fetch('https://smart-receipt-mobile-api.netlify.app/.netlify/functions/gemini-proxy', {
           method: 'POST',
           signal: AbortSignal.timeout(110000),
           headers: {
