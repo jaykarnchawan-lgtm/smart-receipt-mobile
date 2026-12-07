@@ -59,7 +59,7 @@ export default async (request) => {
   }
 
   // The browser never receives the Gemini key. Try the same Flash model fallback family as Fix9.
-  const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+  const models = ["gemini-3.8-flash"];
   let lastMessage = "ไม่สามารถประมวลผลผ่านโมเดล Gemini ได้ในขณะนี้";
   const deadline = Date.now() + 53000; // Stay within Netlify's default 60-second synchronous limit.
   for (const model of models) {
