@@ -76,7 +76,7 @@ export default async (request) => {
       const aiData = await aiRes.json().catch(() => ({}));
       if (aiRes.ok) return json(200, aiData, cors);
       lastMessage = aiData && aiData.error && aiData.error.message ? aiData.error.message : `Gemini API HTTP ${aiRes.status}`;
-      if (![404, 400].includes(aiRes.status)) break;
+      if (![404, 429, 500, 502, 503, 504].includes(aiRes.status)) break;
     } catch (e) {
       lastMessage = e && e.message ? e.message : String(e);
       break;
