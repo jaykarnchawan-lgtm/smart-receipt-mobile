@@ -54,7 +54,7 @@ export default async (request) => {
   const mimeType = imagePart && imagePart.inlineData && imagePart.inlineData.mimeType;
   if (typeof promptText !== "string" || promptText.length < 50 || promptText.length > 30000 ||
       typeof imageData !== "string" || imageData.length > 5000000 ||
-      !["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"].includes(mimeType)) {
+      !["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"].includes(mimeType)) {
     return json(400, { error: "ข้อมูลภาพหรือคำสั่งตรวจสอบไม่ถูกต้อง/มีขนาดเกินกำหนด" }, cors);
   }
 
